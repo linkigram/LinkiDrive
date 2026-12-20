@@ -18,6 +18,7 @@ type SendFn = unsafe extern "C" fn(i32, *const c_char);
 type Receive = unsafe extern "C" fn(f64) -> *const c_char;
 type Execute = unsafe extern "C" fn(*const c_char) -> *const c_char;
 struct Inner {
+    receiver: Mutex<Option<std::thread::JoinHandle<()>>>,
     route: tokio::sync::Mutex<proxy::Route>,
     id: i32,
     send: SendFn,
@@ -56,6 +57,7 @@ impl Td {
             execute(c"{\"@type\":\"setLogVerbosityLevel\",\"new_verbosity_level\":0}".as_ptr());
             let inner = Arc::new(Inner {
                 route: Default::default(),
+                receiver: Mutex::default(),
                 id: create(),
                 send,
                 serial: AtomicU64::new(1),
@@ -65,7 +67,7 @@ impl Td {
                 updates: broadcast::channel(2048).0,
             });
             let reader = inner.clone();
-            std::thread::spawn(move || loop {
+            let receiver = std::thread::spawn(move || loop {
                 let ptr = receive(10.);
                 if ptr.is_null() {
                     continue;
@@ -100,10 +102,29 @@ impl Td {
                     }
                 }
             });
+            *inner.receiver.lock().unwrap() = Some(receiver);
             let td = Self(inner);
             td.dispatch(json!({"@type":"getOption","name":"version"}))?;
             Ok(td)
         }
+    }
+    // The close reply only confirms acceptance. Wait for TDLib's final
+    // authorization update and for the native receive loop to return.
+    pub async fn shutdown(&self) -> Result<()> {
+        let mut rx = self.auth();
+        if kind(&rx.borrow()) != "authorizationStateClosed" {
+            self.call(json!({"@type":"close"})).await?;
+            timeout(
+                Duration::from_secs(10),
+                rx.wait_for(|v| kind(v) == "authorizationStateClosed"),
+            )
+            .await??;
+        }
+        let receiver = self.0.receiver.lock().unwrap().take();
+        if let Some(thread) = receiver {
+            thread.join().map_err(|_| anyhow!("TD_RECEIVER"))?;
+        }
+        Ok(())
     }
     fn dispatch(&self, v: V) -> Result<()> {
         let raw = CString::new(v.to_string())?;
@@ -278,7 +299,7 @@ mod tests {
             rx.wait_for(|v| kind(v) == "authorizationStateWaitTdlibParameters"),
         )
         .await??;
-        td.call(json!({"@type":"close"})).await?;
+        td.shutdown().await?;
         Ok(())
     }
 }

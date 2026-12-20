@@ -106,7 +106,7 @@ async fn exercise(size: u64, chunk: u64) -> Result<()> {
         .is_empty());
     assert!(!dir.join(format!("{}-0.part", job.id)).exists());
     println!("{size} bytes, {} parts, encrypted to disk {encrypted:.3?}, resumed and merged {merged:.3?}, verified after {:.3?}",item.parts.len(),started.elapsed());
-    td.call(json!({"@type":"close"})).await?;
+    td.shutdown().await?;
     Ok(())
 }
 
