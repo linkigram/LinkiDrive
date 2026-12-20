@@ -116,6 +116,10 @@ export function explain(t: T, msg: string) {
       ")."
     );
   const errors: Record<string, string> = {
+    MTPROTO_CLUSTER_INVALID: t(
+      "Telegram отклонил передачу. Смените режим TG WS Proxy и нажмите «Продолжить».",
+      "Telegram rejected the transfer. Toggle TG WS Proxy and resume.",
+    ),
     PROXY_START: t("TG WS Proxy недоступен. Включено прямое подключение.", "TG WS Proxy unavailable. Using a direct connection."),
     SESSION_BUSY: t(
       "База сессии занята. Завершите другую копию LinkiDrive и повторите попытку.",

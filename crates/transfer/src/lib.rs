@@ -60,6 +60,7 @@ impl Vault {
             if matches!(j.status.as_str(), "active" | "waiting" | "committing") {
                 j.status = "queued".into()
             }
+            j.restore_progress();
             j.speed = 0;
         }
         Ok(Arc::new(Self {

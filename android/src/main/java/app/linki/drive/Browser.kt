@@ -233,10 +233,13 @@ private fun Transfer(app: DriveApp, job: JSONObject) {
         LinearProgressIndicator(progress = { done.toFloat() / size.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
         Text(Formatter.formatFileSize(app, done) + " / " + Formatter.formatFileSize(app, size) + " · " +
             when (status) {
-                "failed" -> "Ошибка"
+                "failed" -> if (job.optString("error") == "MTPROTO_CLUSTER_INVALID")
+                    "Смените режим TG WS Proxy и нажмите «Продолжить»" else "Ошибка"
+                "waiting" -> if (job.optString("error") == "MTPROTO_CLUSTER_INVALID")
+                    "Переподключение к Telegram…" else "Ожидание"
                 "paused" -> "Приостановлено"
                 "committing" -> "Сохранение"
-                "waiting", "queued" -> "Ожидание"
+                "queued" -> "Ожидание"
                 else -> Formatter.formatFileSize(app, job.getLong("speed")) + "/с"
             })
         if (status !in listOf("committing", "cancelled")) Row {

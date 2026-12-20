@@ -1,3 +1,4 @@
+mod proxy;
 use anyhow::{anyhow, bail, ensure, Result};
 use libloading::Library;
 use serde_json::{json, Value as V};
@@ -17,6 +18,7 @@ type SendFn = unsafe extern "C" fn(i32, *const c_char);
 type Receive = unsafe extern "C" fn(f64) -> *const c_char;
 type Execute = unsafe extern "C" fn(*const c_char) -> *const c_char;
 struct Inner {
+    route: tokio::sync::Mutex<proxy::Route>,
     id: i32,
     send: SendFn,
     serial: AtomicU64,
@@ -53,6 +55,7 @@ impl Td {
             let execute = *lib.get::<Execute>(b"td_execute")?;
             execute(c"{\"@type\":\"setLogVerbosityLevel\",\"new_verbosity_level\":0}".as_ptr());
             let inner = Arc::new(Inner {
+                route: Default::default(),
                 id: create(),
                 send,
                 serial: AtomicU64::new(1),

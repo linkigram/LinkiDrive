@@ -17,8 +17,8 @@ impl Drive {
             std::fs::read_to_string(self.dir.join("connection")).as_deref(),
             Ok("direct")
         );
-        if self.configure_proxy(ws).await.is_err() {
-            self.configure_proxy(false).await?;
+        if self.td.configure_proxy(ws).await.is_err() {
+            self.td.configure_proxy(false).await?;
             (self.emit)("warning", json!("PROXY_START"));
         }
         Ok(())

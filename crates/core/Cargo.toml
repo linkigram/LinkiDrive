@@ -11,7 +11,7 @@ linkidrive-storage={path="../storage"}
 linkidrive-transfer={path="../transfer"}
 tokio.workspace=true
 uuid.workspace=true
-tg-ws-proxy-rs = "=2.8.2"
+
 
 [dev-dependencies]
 tempfile.workspace=true

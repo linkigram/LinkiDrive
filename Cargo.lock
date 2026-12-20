@@ -2275,7 +2275,6 @@ dependencies = [
  "linkidrive-transfer",
  "serde_json",
  "tempfile",
- "tg-ws-proxy-rs",
  "tokio",
  "uuid",
 ]
@@ -2325,7 +2324,9 @@ dependencies = [
  "anyhow",
  "libloading 0.8.9",
  "serde_json",
+ "tg-ws-proxy-rs",
  "tokio",
+ "uuid",
 ]
 
 [[package]]

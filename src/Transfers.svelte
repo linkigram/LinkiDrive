@@ -65,7 +65,11 @@
                 Math.ceil((j.size - j.done) / j.speed) +
                 " s"
               : ""}
-            {explain(t, j.error)}</small
+            {#if j.error === "MTPROTO_CLUSTER_INVALID" && j.status === "waiting"}
+              {t("Переподключение к Telegram…", "Reconnecting to Telegram…")}
+            {:else}
+              {explain(t, j.error)}
+            {/if}</small
           >
         </div>
         {#if !["committing", "cancelled"].includes(j.status)}

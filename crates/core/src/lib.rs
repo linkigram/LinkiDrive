@@ -1,7 +1,7 @@
 mod auth;
 mod channel;
 mod config;
-mod proxy;
+
 use anyhow::{anyhow, bail, ensure, Result};
 use linkidrive_crypto::Key;
 use linkidrive_storage::{save_secret, secret};
@@ -20,13 +20,24 @@ pub struct Drive {
     dir: PathBuf,
     emit: Emit,
     vault: Mutex<Option<Arc<Vault>>>,
-    bridge: tokio::sync::Mutex<Option<proxy::Bridge>>,
+
     guard: tokio::sync::Mutex<()>,
 }
 fn field<'a>(v: &'a V, k: &str) -> Result<&'a str> {
     v[k].as_str().ok_or_else(|| anyhow!("INPUT"))
 }
 impl Drive {
+    async fn proxy_mode(&self, args: V) -> Result<V> {
+        if let Some(enabled) = args["enabled"].as_bool() {
+            self.td.configure_proxy(enabled).await?;
+            std::fs::write(
+                self.dir.join("connection"),
+                if enabled { "ws" } else { "direct" },
+            )?;
+        }
+        Ok(json!(self.td.proxy_enabled().await))
+    }
+
     pub fn new(lib: PathBuf, dir: PathBuf, emit: Emit) -> Result<Self> {
         let td = Td::load(&lib)?;
         let mut auth = td.auth();
@@ -41,7 +52,7 @@ impl Drive {
             dir,
             emit,
             vault: Mutex::new(None),
-            bridge: Default::default(),
+
             guard: Default::default(),
         })
     }

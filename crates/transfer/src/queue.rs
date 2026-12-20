@@ -15,10 +15,31 @@ pub struct Job {
     pub speed: u64,
     pub modified: u128,
     pub attempts: u32,
+    #[serde(default)]
+    cluster_retried: bool,
     #[serde(skip)]
     pub running: bool,
 }
+const CLUSTER: &str = "MTPROTO_CLUSTER_INVALID";
 impl Job {
+    fn confirmed_upload(&self) -> u64 {
+        (self.item.parts.len() as u64)
+            .saturating_mul(self.item.chunk)
+            .min(self.item.size)
+    }
+    pub(crate) fn restore_progress(&mut self) {
+        if self.upload {
+            self.done = self.confirmed_upload();
+        }
+        // Older versions left the first cluster rejection permanently failed.
+        if self.status == "failed" && self.error == CLUSTER && !self.cluster_retried {
+            self.status = "queued".into();
+            self.cluster_retried = true;
+        }
+    }
+    fn cluster_retry(&self) -> bool {
+        self.error == CLUSTER && !self.cluster_retried
+    }
     fn new(item: Item, path: PathBuf, upload: bool) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
@@ -31,6 +52,7 @@ impl Job {
             speed: 0,
             modified: 0,
             attempts: 0,
+            cluster_retried: false,
             running: false,
         }
     }
@@ -106,7 +128,10 @@ impl Vault {
                 "resume" if matches!(j.status.as_str(), "paused" | "failed" | "waiting") => {
                     j.status = "queued".into();
                     j.attempts = 0;
-                    j.error.clear()
+                    j.cluster_retried = false;
+                    if j.error != CLUSTER {
+                        j.error.clear()
+                    }
                 }
                 "cancel" if j.status != "committing" => j.status = "cancelled".into(),
                 _ => bail!("JOB"),
@@ -138,12 +163,22 @@ impl Vault {
         {
             job.running = true;
             job.status = "active".into();
+            let reconnect = job.error == CLUSTER;
+            if reconnect {
+                job.cluster_retried = true;
+            }
             job.error.clear();
             let v = self.clone();
             let j = job.clone();
             tokio::spawn(async move {
                 let mut job = j;
-                let result = v.process(&mut job).await;
+                let result = async {
+                    if reconnect {
+                        v.td.recover_cluster().await?;
+                    }
+                    v.process(&mut job).await
+                }
+                .await;
                 v.finish(job, result)
             });
         }
@@ -156,6 +191,9 @@ impl Vault {
             let mut jobs = self.jobs.lock().unwrap();
             let j = jobs.iter_mut().find(|j| j.id == job.id).unwrap();
             j.item = job.item;
+            if j.upload {
+                j.done = j.confirmed_upload();
+            }
             j.running = false;
             j.speed = 0;
             if result.is_ok() || j.status == "cancelled" {
@@ -178,7 +216,11 @@ impl Vault {
                         "NETWORK" | "TD_500" | "TIMEOUT" | "UPDATES_LOST"
                     );
                     j.error = error;
-                    j.status = if flood.is_some() || (network && j.attempts < 4) {
+                    j.status = if j.cluster_retry() {
+                        j.cluster_retried = true;
+                        retry = Some(2);
+                        "waiting"
+                    } else if flood.is_some() || (network && j.attempts < 4) {
                         j.attempts += 1;
                         retry = Some(flood.unwrap_or(2u64.pow(j.attempts.min(6))).max(1));
                         "waiting"
@@ -244,7 +286,12 @@ impl Vault {
             let mut tick = last.lock().unwrap();
             if tick.elapsed().as_millis() >= 250 {
                 *tick = Instant::now();
-                j.done = (base + bytes).min(j.item.size);
+                // Network counters include the encrypted frame overhead. A part
+                // is complete only after TDLib confirms the message.
+                let end = base.saturating_add(j.item.chunk).min(j.item.size);
+                j.done = base
+                    .saturating_add(bytes)
+                    .min(end.saturating_sub((end.saturating_sub(base)).div_ceil(100)));
                 j.speed = (bytes as f64 / start.elapsed().as_secs_f64()) as u64;
                 let data = j.public();
                 drop(jobs);
@@ -252,5 +299,59 @@ impl Vault {
             }
             true
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn rejected() -> Job {
+        let item = Item {
+            id: "fixture".into(),
+            name: "test.bin".into(),
+            parent: String::new(),
+            folder: false,
+            favorite: false,
+            size: 9626,
+            chunk: 8192,
+            date: 0,
+            parts: vec![],
+        };
+        let mut job = Job::new(item, PathBuf::new(), true);
+        job.status = "failed".into();
+        job.done = job.item.size;
+        job.error = CLUSTER.into();
+        job
+    }
+    #[test]
+    fn legacy_rejection_retries_once_and_drops_unconfirmed_bytes() {
+        let mut old = json!(rejected());
+        old.as_object_mut().unwrap().remove("cluster_retried");
+        let mut job: Job = serde_json::from_value(old).unwrap();
+        assert!(job.cluster_retry());
+        job.restore_progress();
+        assert_eq!(job.status, "queued");
+        assert_eq!(job.done, 0);
+        job.status = "failed".into();
+        let mut restored: Job = serde_json::from_value(json!(job)).unwrap();
+        restored.restore_progress();
+        assert!(!restored.cluster_retry());
+        assert_eq!(restored.status, "failed");
+    }
+    #[test]
+    fn keep_confirmed_parts_and_respect_pause() {
+        let mut job = rejected();
+        job.item.parts.push(7);
+        job.status = "paused".into();
+        job.restore_progress();
+        assert_eq!(job.done, 8192);
+        assert_eq!(job.status, "paused");
+        job.item.parts.push(9);
+        job.status = "failed".into();
+        job.error = "INTEGRITY".into();
+        job.restore_progress();
+        assert_eq!(job.done, 9626);
+        assert_eq!(job.status, "failed");
+        assert_eq!(job.item.parts, [7, 9]);
     }
 }
