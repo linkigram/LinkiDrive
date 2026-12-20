@@ -2095,6 +2095,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "91d3c7928816ab9ebef4682f0ade7e64c74f0ecd50428cef4eeaa5aa62155307"
 
 [[package]]
+name = "linkidrive-android"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "jni",
+ "linkidrive-core",
+ "linkidrive-crypto",
+ "linkidrive-storage",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "linkidrive-core"
 version = "0.1.0"
 dependencies = [

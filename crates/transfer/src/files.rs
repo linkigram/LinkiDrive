@@ -29,6 +29,15 @@ impl Vault {
         self.dir.join(format!("{}-{n}.part", j.id))
     }
     pub(crate) fn clean(&self, j: &Job) {
+        #[cfg(target_os = "android")]
+        if j.upload {
+            if let (Some(root), Some(parent)) = (self.dir.parent(), j.path.parent()) {
+                if parent.parent() == Some(root.join("uploads").as_path()) {
+                    let _ = std::fs::remove_file(&j.path);
+                    let _ = std::fs::remove_dir(parent);
+                }
+            }
+        }
         if !j.upload {
             for n in 0..j.item.parts.len() {
                 let _ = std::fs::remove_file(self.cached(j, n));

@@ -8,4 +8,5 @@ linkidrive-crypto={path="../crypto"}
 serde.workspace=true
 serde_json.workspace=true
 rusqlite={version="0.37",features=["bundled"]}
+[target.'cfg(not(target_os = "android"))'.dependencies]
 keyring={version="3.6",features=["windows-native","sync-secret-service","crypto-rust"]}

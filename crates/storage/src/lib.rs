@@ -1,9 +1,11 @@
 use anyhow::Result;
+#[cfg(not(target_os = "android"))]
 use keyring::{Entry, Error};
 use linkidrive_crypto::Key;
 use rusqlite::{params, Connection};
 use serde::{de::DeserializeOwned, Serialize};
 use std::{path::Path, sync::Mutex};
+#[cfg(not(target_os = "android"))]
 pub fn secret(name: &str) -> Result<Option<String>> {
     match Entry::new("LinkiApps.LinkiDrive", name)?.get_password() {
         Ok(s) => Ok(Some(s)),
@@ -11,8 +13,49 @@ pub fn secret(name: &str) -> Result<Option<String>> {
         Err(e) => Err(e.into()),
     }
 }
+#[cfg(not(target_os = "android"))]
 pub fn save_secret(name: &str, data: &str) -> Result<()> {
     Ok(Entry::new("LinkiApps.LinkiDrive", name)?.set_password(data)?)
+}
+#[cfg(target_os = "android")]
+pub use device::*;
+#[cfg(target_os = "android")]
+mod device {
+    use super::*;
+    use rusqlite::OptionalExtension;
+    static KEYS: std::sync::OnceLock<Store> = std::sync::OnceLock::new();
+    pub fn init_android(dir: &Path, key: Key) -> Result<()> {
+        if KEYS.get().is_none() {
+            KEYS.set(Store::open(&dir.join("keys.db"), key)?)
+                .map_err(|_| anyhow::anyhow!("KEYSTORE"))?;
+        }
+        Ok(())
+    }
+    fn keys() -> Result<&'static Store> {
+        KEYS.get().ok_or_else(|| anyhow::anyhow!("KEYSTORE"))
+    }
+    pub fn secret(name: &str) -> Result<Option<String>> {
+        let db = keys()?;
+        let data: Option<Vec<u8>> = db
+            .conn
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT v FROM records WHERE bucket='keys' AND k=?",
+                [name],
+                |r| r.get(0),
+            )
+            .optional()?;
+        data.map(|bytes| {
+            Ok(serde_json::from_slice(
+                &db.key.open(&format!("ld1/local/keys/{name}"), &bytes)?,
+            )?)
+        })
+        .transpose()
+    }
+    pub fn save_secret(name: &str, data: &str) -> Result<()> {
+        keys()?.save("keys", name, &data)
+    }
 }
 pub struct Store {
     conn: Mutex<Connection>,
