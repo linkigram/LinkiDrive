@@ -188,7 +188,15 @@ impl Td {
         max: u64,
         progress: impl Fn(u64) -> bool,
     ) -> Result<(i64, std::path::PathBuf)> {
-        let f = &m["content"]["document"]["document"];
+        self.download_file(&m["content"]["document"]["document"], max, progress)
+            .await
+    }
+    pub async fn download_file(
+        &self,
+        f: &V,
+        max: u64,
+        progress: impl Fn(u64) -> bool,
+    ) -> Result<(i64, std::path::PathBuf)> {
         let fid = id(&f["id"])?;
         ensure!(f["size"].as_u64().is_some_and(|s| s <= max), "SIZE");
         let mut updates = self.0.updates.subscribe();

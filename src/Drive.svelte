@@ -68,6 +68,83 @@
     query = $state(""),
     dragging = $state(false),
     syncing = $state(false);
+  let pointer: { id: number; x: number; y: number; item: Entry } | null = null;
+  let holding = $state(false),
+    hintX = $state(0),
+    hintY = $state(0);
+  let hover = $state<string | null>(null);
+  let lastDrop = -1000;
+  let highlight: HTMLElement | null = null;
+  function target(x: number, y: number) {
+    const node =
+      document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-folder]") ??
+      null;
+    if (node !== highlight) {
+      highlight?.classList.remove("drop-target");
+      node?.classList.add("drop-target");
+      highlight = node;
+    }
+    hover = node?.dataset.folder ?? null;
+  }
+  function resetPointer() {
+    pointer = null;
+    holding = false;
+    dragging = false;
+    highlight?.classList.remove("drop-target");
+    highlight = null;
+    hover = null;
+  }
+  function press(e: PointerEvent, item: Entry) {
+    if (e.button !== 0 || !e.isPrimary || e.pointerType === "touch") return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, item };
+  }
+  function track(e: PointerEvent) {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    if (!(e.buttons & 1)) {
+      resetPointer();
+      return;
+    }
+    if (!holding) {
+      if (Math.hypot(e.clientX - pointer.x, e.clientY - pointer.y) < 6) return;
+      if (!chosen.has(pointer.item.id)) selected = [pointer.item.id];
+      holding = true;
+      context = null;
+    }
+    hintX = Math.max(12, Math.min(innerWidth - 248, e.clientX + 16));
+    hintY = Math.max(12, Math.min(innerHeight - 65, e.clientY + 16));
+    target(e.clientX, e.clientY);
+  }
+  function release(e: PointerEvent) {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    if (!holding) {
+      resetPointer();
+      return;
+    }
+    target(e.clientX, e.clientY);
+    const folder = hover,
+      ids = [...selected];
+    const outside =
+      e.clientX < 0 ||
+      e.clientY < 0 ||
+      e.clientX >= innerWidth ||
+      e.clientY >= innerHeight;
+    lastDrop = performance.now();
+    resetPointer();
+    if (outside) {
+      const files = items
+        .filter((i) => ids.includes(i.id) && !i.folder)
+        .map((i) => i.id);
+      if (files.length) void run("export_drop", { ids: files });
+      else fail("FILE");
+    } else if (folder !== null && !ids.includes(folder)) {
+      void call("move", { ids, parent: folder })
+        .then(() => {
+          selected = [];
+        })
+        .catch(fail);
+    }
+  }
   let grid = $state(localStorage.grid !== "false"),
     limit = $state(Number(localStorage.limit) || 2);
   let history = $state([{ page: 0, parent: "" }]),
@@ -154,10 +231,19 @@
         (e) =>
           (jobs = jobs.map((j) => (j.id === e.payload.id ? e.payload : j))),
       ),
-      listen<boolean>("dragging", (e) => (dragging = e.payload)),
-      listen("dropped", () => {
-        dragging = false;
-        run("upload", { parent, drop: true });
+      listen<[number, number] | null>("dragging", ({ payload }) => {
+        if (!payload) {
+          resetPointer();
+          return;
+        }
+        dragging = true;
+        target(payload[0] / devicePixelRatio, payload[1] / devicePixelRatio);
+      }),
+      listen<[number, number]>("dropped", ({ payload }) => {
+        target(payload[0] / devicePixelRatio, payload[1] / devicePixelRatio);
+        const destination = hover ?? parent;
+        resetPointer();
+        run("upload", { parent: destination, drop: true });
       }),
     ];
     Promise.all(listeners)
@@ -183,6 +269,7 @@
     desc = page !== 1;
   }
   function select(e: MouseEvent, i: Entry) {
+    if (performance.now() - lastDrop < 150) return;
     const id = i.id;
     if (e.shiftKey && selected.length) {
       const a = rows.findIndex((x) => x.id === selected[0]),
@@ -266,6 +353,7 @@
   }
   function keys(e: KeyboardEvent) {
     if (e.key === "Escape") {
+      resetPointer();
       if (!dialog.open) {
         selected = [];
         query = "";
@@ -301,6 +389,9 @@
 
 <svelte:window
   onkeydown={keys}
+  onpointermove={track}
+  onpointerup={release}
+  onpointercancel={resetPointer}
   onclick={() => (context = null)}
   onblur={() => (context = null)}
 />
@@ -394,8 +485,10 @@
       <div class="heading">
         <div class="crumbs">
           {#if query}<h1>{t("Результаты поиска", "Results")}</h1>
-          {:else if parent}<button onclick={() => go(1)}>{pages[1]}</button
+          {:else if parent}<button data-folder="" onclick={() => go(1)}
+              >{pages[1]}</button
             >{#each path.slice(-3) as p}<ChevronRight /><button
+                data-folder={p.id}
                 onclick={() => go(1, p.id)}>{p.name}</button
               >{/each}
           {:else}<h1>{pages[page]}</h1>{/if}
@@ -455,6 +548,12 @@
             /></label
           >
           <Connection {t} />
+          <p>
+            {t(
+              "Вложения из канала автоматически копируются в «Мои файлы». Оригинал в Telegram остаётся без шифрования LinkiDrive.",
+              "Channel attachments are copied to My files. The Telegram original remains outside LinkiDrive encryption.",
+            )}
+          </p>
           <button onclick={() => action("backup")}
             ><KeyRound />{labels.backup}</button
           >
@@ -491,6 +590,7 @@
             {rows}
             {grid}
             {chosen}
+            {press}
             {select}
             {menu}
             {open}
@@ -530,10 +630,17 @@
       >{/each}
   </div>{/if}
 {#if dragging}<div class="drop">
-    <CloudUpload size={52} />{t("Отпустите для загрузки", "Drop to upload")} · {path.at(
-      -1,
+    <CloudUpload size={22} />{t("Загрузить в", "Upload to")} · {items.find(
+      (i) => i.id === (hover ?? parent),
     )?.name || pages[1]}
   </div>{/if}
+{#if holding}
+  <div class="drag-hint" style:left={hintX + "px"} style:top={hintY + "px"}>
+    {selected.length} · {hover !== null
+      ? items.find((i) => i.id === hover)?.name || pages[1]
+      : t("В папку или на рабочий стол", "To folder or desktop")}
+  </div>
+{/if}
 <dialog
   bind:this={dialog}
   onclose={() => {

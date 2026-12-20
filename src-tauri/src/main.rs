@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod drop_target;
 use linkidrive_core::Drive;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -93,6 +94,30 @@ async fn request(
                     .filter_map(|p| p.into_path().ok())
                     .collect::<Vec<_>>())
             }
+        }
+        "export_drop" => {
+            let target = tokio::task::spawn_blocking(drop_target::under_pointer)
+                .await
+                .map_err(|_| "DIALOG")?;
+            let dir = match target {
+                drop_target::Target::Desktop => app.path().desktop_dir().map_err(|_| "PATH")?,
+                #[cfg(windows)]
+                drop_target::Target::Folder(path) => path,
+                #[cfg(windows)]
+                drop_target::Target::Choose => {
+                    let dialog = app.dialog().file();
+                    let Some(path) =
+                        tokio::task::spawn_blocking(move || dialog.blocking_pick_folder())
+                            .await
+                            .map_err(|_| "DIALOG")?
+                    else {
+                        return Ok(Value::Null);
+                    };
+                    path.into_path().map_err(|_| "PATH")?
+                }
+            };
+            args["dir"] = json!(dir);
+            return state.run("download", args).await.map_err(|e| e.to_string());
         }
         "download" => {
             let dialog = app.dialog().file();
@@ -216,15 +241,15 @@ fn main() {
                 api.prevent_close();
                 let _ = w.hide();
             }
-            WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
+            WindowEvent::DragDrop(DragDropEvent::Drop { paths, position }) => {
                 *w.state::<Dropped>().0.lock().unwrap() = paths.clone();
-                let _ = w.emit("dropped", ());
+                let _ = w.emit("dropped", (position.x,position.y));
             }
-            WindowEvent::DragDrop(DragDropEvent::Enter { .. }) => {
-                let _ = w.emit("dragging", true);
+            WindowEvent::DragDrop(DragDropEvent::Enter { position,.. } | DragDropEvent::Over { position }) => {
+                let _ = w.emit("dragging", Some((position.x,position.y)));
             }
             WindowEvent::DragDrop(DragDropEvent::Leave) => {
-                let _ = w.emit("dragging", false);
+                let _ = w.emit("dragging", Option::<(f64,f64)>::None);
             }
             _ => (),
         })

@@ -14,6 +14,8 @@ pub struct Job {
     pub done: u64,
     pub speed: u64,
     pub modified: u128,
+    #[serde(default)]
+    pub(crate) source: Option<(i64, String)>,
     pub attempts: u32,
     #[serde(default)]
     cluster_retried: bool,
@@ -40,7 +42,7 @@ impl Job {
     fn cluster_retry(&self) -> bool {
         self.error == CLUSTER && !self.cluster_retried
     }
-    fn new(item: Item, path: PathBuf, upload: bool) -> Self {
+    pub(crate) fn new(item: Item, path: PathBuf, upload: bool) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
             item,
@@ -51,6 +53,7 @@ impl Job {
             done: 0,
             speed: 0,
             modified: 0,
+            source: None,
             attempts: 0,
             cluster_retried: false,
             running: false,
@@ -101,7 +104,7 @@ impl Vault {
         ensure!(!path.exists(), "EXISTS");
         self.enqueue(Job::new(item, path, false))
     }
-    fn enqueue(self: &Arc<Self>, job: Job) -> Result<()> {
+    pub(crate) fn enqueue(self: &Arc<Self>, job: Job) -> Result<()> {
         self.db.save("jobs", &job.id, &job)?;
         self.jobs.lock().unwrap().push(job);
         self.schedule();

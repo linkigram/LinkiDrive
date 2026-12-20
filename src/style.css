@@ -589,14 +589,32 @@ option {
 }
 .drop {
   position: fixed;
-  inset: 20px;
-  border: 3px dashed var(--primary);
-  border-radius: 20px;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 12px;
+}
+.drop,
+.drag-hint {
+  position: fixed;
+  pointer-events: none;
+  z-index: 999;
+  color: var(--onSurface);
   background: var(--primaryContainer);
-  opacity: 0.96;
-  justify-content: center;
-  gap: 20px;
-  font-size: 22px;
+  border: 1px solid var(--primary);
+  border-radius: 16px;
+  padding: 12px 18px;
+  max-width: 70vw;
+  overflow-wrap: anywhere;
+}
+.drag-hint {
+  max-width: 232px;
+  font-size: 14px;
+}
+.drop-target {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: var(--primaryContainer);
 }
 .settings {
   max-width: 700px;

@@ -1,4 +1,5 @@
 mod files;
+mod inbox;
 mod index;
 mod queue;
 use anyhow::{anyhow, ensure, Result};
@@ -123,7 +124,7 @@ impl Vault {
                 return Ok(None);
             };
             STANDARD.decode(s).map_err(|_| anyhow!("INTEGRITY"))?
-        } else if c["caption"]["text"] == "LD1:manifest" {
+        } else if kind(c) == "messageDocument" && c["caption"]["text"] == "LD1:manifest" {
             let (fid, path) = self.td.download(m, 16 * 1024 * 1024, |_| true).await?;
             let bytes = tokio::fs::read(path).await;
             self.td.forget(fid).await;
@@ -136,17 +137,18 @@ impl Vault {
                 .map_err(|_| anyhow!("INTEGRITY"))?,
         ))
     }
-    pub async fn sync(&self) -> Result<()> {
+    pub async fn sync(self: &Arc<Self>) -> Result<()> {
         let _guard = self.sync_lock.lock().await;
         let cursor = self
             .db
-            .list::<i64>("cursor")?
+            .list::<i64>("cursor_with_inbox")?
             .first()
             .copied()
             .unwrap_or_default();
         let (mut from, mut high, mut changed) = (0, cursor, false);
         let mut damaged = false;
         let mut batch = Vec::new();
+        let mut imports = Vec::new();
         'pages: loop {
             ensure!(self.live.load(Ordering::Acquire), "CLOSED");
             let page=self.td.call(json!({"@type":"getChatHistory","chat_id":self.chat,"limit":100,"offset":0,"from_message_id":from,"only_local":false})).await?;
@@ -175,7 +177,11 @@ impl Vault {
                         batch.push((n, event));
                         changed = true
                     }
-                    Ok(None) => (),
+                    Ok(None) => {
+                        if let Some(job) = inbox::candidate(m, self.premium) {
+                            imports.push(job)
+                        }
+                    }
                     Err(e) if e.to_string() == "INTEGRITY" => damaged = true,
                     Err(e) => return Err(e),
                 }
@@ -199,7 +205,8 @@ impl Vault {
         if damaged {
             (self.emit)("warning", json!("INTEGRITY"));
         } else {
-            self.db.save("cursor", "last", &high)?
+            self.import(imports)?;
+            self.db.save("cursor_with_inbox", "last", &high)?
         }
         Ok(())
     }

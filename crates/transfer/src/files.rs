@@ -45,6 +45,41 @@ impl Vault {
         }
     }
     pub(crate) async fn process(&self, j: &mut Job) -> Result<()> {
+        if let Some((n, unique)) = j.source.clone() {
+            if self
+                .index
+                .lock()
+                .unwrap()
+                .log
+                .values()
+                .any(|e| matches!(e,Event::Put(i) if i.id==j.item.id))
+            {
+                return Ok(());
+            }
+            if j.item.parts.len() as u64 == j.item.size.div_ceil(j.item.chunk)
+                && !j.item.parts.is_empty()
+            {
+                self.checkpoint(j, true)?;
+                return self.commit(Event::Put(j.item.clone())).await;
+            }
+            let (fid, path) = self.source_file(j, n, &unique).await?;
+            j.path = path;
+            let result = async {
+                j.modified = j
+                    .path
+                    .metadata()?
+                    .modified()?
+                    .duration_since(UNIX_EPOCH)?
+                    .as_nanos();
+                self.transfer(j).await
+            }
+            .await;
+            self.td.forget(fid).await;
+            return result;
+        }
+        self.transfer(j).await
+    }
+    async fn transfer(&self, j: &mut Job) -> Result<()> {
         if j.upload {
             if self.index.lock().unwrap().items.contains_key(&j.item.id) {
                 return Ok(());
@@ -132,7 +167,7 @@ impl Vault {
             result
         }
     }
-    async fn message(&self, msg: i64) -> Result<V> {
+    pub(super) async fn message(&self, msg: i64) -> Result<V> {
         self.td
             .call(json!({"@type":"getMessage","chat_id":self.chat,"message_id":msg}))
             .await

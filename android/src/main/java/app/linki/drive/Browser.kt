@@ -110,6 +110,7 @@ fun Browser(app: DriveApp) {
                             Text(if (profile.optBoolean("premium")) "Telegram Premium" else "Telegram")
                             Text("В облаке · " + Formatter.formatFileSize(app, app.files.sumOf { it.getLong("size") }))
                             Connection(app)
+                            Text("Вложения из канала копируются в «Файлы». Оригинал в Telegram остаётся без шифрования LinkiDrive.")
                             OutlinedButton({ app.runOp("backup") }) { Text("Ключ восстановления") }
                             TextButton({ dialog = "logout" }) { Text("Выйти из аккаунта") }
                         }

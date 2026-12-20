@@ -18,6 +18,7 @@
     grid,
     chosen,
     select,
+    press,
     open,
     menu,
     clear,
@@ -30,6 +31,7 @@
     rows: Entry[];
     grid: boolean;
     chosen: Set<string>;
+    press: (e: PointerEvent, i: Entry) => void;
     select: (e: MouseEvent, i: Entry) => void;
     open: (i: Entry) => void;
     menu: (e: MouseEvent, i: Entry) => void;
@@ -108,10 +110,15 @@
         style:grid-template-columns={"repeat(" + cols + ",minmax(0,1fr))"}
       >
         {#each visible.map( (i) => ({ i, Icon: glyph(i) }) ) as { i, Icon } (i.id)}
-          <div class={["entry", { marked: chosen.has(i.id) }]}>
+          <div
+            data-folder={i.folder ? i.id : undefined}
+            class={["entry", { marked: chosen.has(i.id) }]}
+          >
             <button
               class="file"
               title={i.name}
+              onpointerdown={(e) => press(e, i)}
+              ondragstart={(e) => e.preventDefault()}
               onclick={(e) => select(e, i)}
               ondblclick={() => open(i)}
               onkeydown={(e) => {
