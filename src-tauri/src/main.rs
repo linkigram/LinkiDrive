@@ -4,13 +4,13 @@ use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use tauri::{
     menu::{Menu, MenuItem},
-    tray::{TrayIconBuilder, TrayIconEvent},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     DragDropEvent, Emitter, Manager, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 fn smoke() -> bool {
-    std::env::args().any(|a| a == "--check-startup")
+    std::env::args().any(|a| a == "--check-startup" || a == "--check-drive")
 }
 #[derive(Default)]
 struct Dropped(Mutex<Vec<std::path::PathBuf>>);
@@ -48,11 +48,23 @@ async fn request(
                 )
                 .await;
                 app.exit(match args["stage"].as_str() {
-                    Some("phone" | "ready" | "create" | "restore") => 0,
+                    Some("ready") => 0,
+                    Some("phone" | "create" | "restore")
+                        if !std::env::args().any(|a| a == "--check-drive") =>
+                    {
+                        0
+                    }
+                    Some("phone") => 11,
+                    Some("create") => 12,
+                    Some("restore") => 13,
                     Some("unconfigured") => 10,
                     _ => 4,
                 })
             }
+            return Ok(Value::Null);
+        }
+        "quit" => {
+            quit(&app);
             return Ok(Value::Null);
         }
         "restart" => app.restart(),
@@ -97,8 +109,30 @@ fn show(app: &tauri::AppHandle) {
         let _ = w.set_focus();
     }
 }
+fn quit(app: &tauri::AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            app.state::<Drive>().run("close", Value::Null),
+        )
+        .await;
+        app.exit(0);
+    });
+}
+fn should_show(button: MouseButton, state: MouseButtonState) -> bool {
+    matches!((button, state), (MouseButton::Left, MouseButtonState::Up))
+}
+#[test]
+fn right_click_is_reserved_for_the_menu() {
+    assert!(!should_show(MouseButton::Right, MouseButtonState::Down));
+    assert!(!should_show(MouseButton::Right, MouseButtonState::Up));
+    assert!(!should_show(MouseButton::Left, MouseButtonState::Down));
+    assert!(should_show(MouseButton::Left, MouseButtonState::Up));
+}
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app,_,_|show(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(Dropped::default())
@@ -149,29 +183,21 @@ fn main() {
                 return Ok(());
             }
             let open = MenuItem::with_id(app, "open", "LinkiDrive", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Выход / Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let quit_item = MenuItem::with_id(app, "quit", "Выход / Quit", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &quit_item])?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| {
                     if event.id.as_ref() == "quit" {
-                        let app = app.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let _ = tokio::time::timeout(
-                                std::time::Duration::from_secs(5),
-                                app.state::<Drive>().run("close", Value::Null),
-                            )
-                            .await;
-                            app.exit(0);
-                        });
+                        quit(app);
                     } else {
                         show(app)
                     }
                 })
                 .on_tray_icon_event(|tray, event| {
-                    if matches!(event, TrayIconEvent::Click { .. }) {
+                    if matches!(event, TrayIconEvent::Click { button,button_state,.. } if should_show(button,button_state)) {
                         show(tray.app_handle())
                     }
                 })

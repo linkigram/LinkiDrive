@@ -108,7 +108,22 @@ export function pathTo(items: Entry[], id: string) {
   return path;
 }
 export function explain(t: T, msg: string) {
+  if (msg.startsWith("TD_400/") && msg !== "TD_400/setTdlibParameters")
+    return (
+      t("Telegram отклонил запрос", "Telegram rejected the request") +
+      " (" +
+      msg +
+      ")."
+    );
   const errors: Record<string, string> = {
+    SESSION_BUSY: t(
+      "База сессии занята. Завершите другую копию LinkiDrive и повторите попытку.",
+      "The session is in use. Quit the other LinkiDrive client and retry.",
+    ),
+    "TD_400/setTdlibParameters": t(
+      "Не удалось открыть сессию. Проверьте, не запущена ли другая версия LinkiDrive.",
+      "Could not open session. Check for another instance of LinkiDrive.",
+    ),
     API_ID_INVALID: t(
       "Ошибка настройки Telegram API. Обратитесь к разработчику.",
       "Telegram API configuration error. Contact the developer.",

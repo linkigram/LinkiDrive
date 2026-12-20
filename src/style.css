@@ -754,6 +754,11 @@ nav b {
 .usage small {
   margin-top: 3px;
 }
+.login-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .login .pill {
   min-width: 122px;
 }

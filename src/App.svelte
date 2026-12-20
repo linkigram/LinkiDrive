@@ -77,6 +77,14 @@
   });
 </script>
 
+<svelte:window
+  onkeydown={(e) => {
+    if (e.ctrlKey && e.code === "KeyQ") {
+      e.preventDefault();
+      if (!e.repeat) void call("quit").catch(fail);
+    }
+  }}
+/>
 {#if auth.stage === "ready"}
   <Drive
     {t}

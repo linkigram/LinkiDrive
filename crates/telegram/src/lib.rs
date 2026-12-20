@@ -118,11 +118,24 @@ impl Td {
         req["@extra"] = json!(n);
         let (tx, rx) = oneshot::channel();
         self.0.pending.lock().unwrap().insert(n, tx);
+        let method = kind(&req).to_owned();
         self.dispatch(req)?;
         let result = timeout(Duration::from_secs(120), rx).await;
         self.0.pending.lock().unwrap().remove(&n);
         let v = result.map_err(|_| anyhow!("TIMEOUT"))??;
         if kind(&v) == "error" {
+            if v["code"] == 400 {
+                let msg = v["message"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                if msg.contains("lock") || msg.contains("already in use") {
+                    bail!("SESSION_BUSY")
+                }
+                if td_error(&v).to_string() == "TD_400" {
+                    bail!("TD_400/{method}")
+                }
+            }
             return Err(td_error(&v));
         }
         Ok(v)

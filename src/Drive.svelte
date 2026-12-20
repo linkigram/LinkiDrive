@@ -26,6 +26,7 @@
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import KeyRound from "@lucide/svelte/icons/key-round";
+  import Power from "@lucide/svelte/icons/power";
   import LogOut from "@lucide/svelte/icons/log-out";
   import Check from "@lucide/svelte/icons/check";
   import LockKeyhole from "@lucide/svelte/icons/lock-keyhole";
@@ -457,6 +458,10 @@
           >
           <button onclick={() => action("logout")}
             ><LogOut />{labels.logout}</button
+          >
+          <button onclick={() => run("quit")}
+            ><Power />{t("Закрыть LinkiDrive", "Quit LinkiDrive")}
+            <kbd>Ctrl Q</kbd></button
           >
           <p>LinkiDrive · LinkiApps 0.1.0</p>
           <p>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Power from "@lucide/svelte/icons/power";
+  import { call } from "./model";
   import Languages from "@lucide/svelte/icons/languages";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
   import QrCode from "@lucide/svelte/icons/qr-code";
@@ -79,9 +81,16 @@
 <div class="login">
   <header>
     <div class="brand"><img src="/logo.svg" alt="" />LinkiDrive</div>
-    <button class="pill" onclick={() => (lang = lang === "ru" ? "en" : "ru")}
-      ><Languages />{lang === "ru" ? "Русский" : "English"}</button
-    >
+    <div class="login-tools">
+      <button class="pill" onclick={() => (lang = lang === "ru" ? "en" : "ru")}
+        ><Languages />{lang === "ru" ? "Русский" : "English"}</button
+      >
+      <button
+        class="icon-button"
+        title={t("Закрыть LinkiDrive (Ctrl+Q)", "Quit LinkiDrive (Ctrl+Q)")}
+        onclick={() => call("quit")}><Power /></button
+      >
+    </div>
   </header>
   <main>
     <section class="art">
