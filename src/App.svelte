@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import { call, palette, explain, type Auth } from "./model";
   import Login from "./Login.svelte";
@@ -36,7 +36,21 @@
     error = "";
     try {
       const result = await call<Auth>(op, args);
-      if (result) auth = result;
+      if (result) {
+        auth = result;
+        if (result.stage !== "starting") {
+          await tick();
+          const root = document.querySelector<HTMLElement>(
+            ".login h1, .shell .brand",
+          );
+          if (
+            root?.innerText.trim() &&
+            root.offsetWidth > 0 &&
+            root.offsetHeight > 0
+          )
+            void call("rendered", { stage: result.stage });
+        }
+      }
     } catch (e) {
       fail(e);
       if (auth.stage === "starting") auth = { stage: "error" };
@@ -55,7 +69,10 @@
     ];
     Promise.all(listeners)
       .then(() => update())
-      .catch(fail);
+      .catch((e) => {
+        fail(e);
+        auth = { stage: "error" };
+      });
     return () => listeners.forEach((l) => l.then((off) => off()));
   });
 </script>

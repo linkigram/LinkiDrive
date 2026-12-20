@@ -1,4 +1,5 @@
 mod auth;
+mod config;
 use anyhow::{anyhow, bail, ensure, Result};
 use linkidrive_crypto::Key;
 use linkidrive_storage::{save_secret, secret};

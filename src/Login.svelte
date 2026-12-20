@@ -1,7 +1,6 @@
 <script lang="ts">
   import Languages from "@lucide/svelte/icons/languages";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
-  import LockKeyhole from "@lucide/svelte/icons/lock-keyhole";
   import QrCode from "@lucide/svelte/icons/qr-code";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
@@ -22,8 +21,6 @@
     update: (op?: string, args?: object) => Promise<void>;
   } = $props();
   let stage = $derived(auth.stage),
-    apiId = $state<number>(),
-    hash = $state(""),
     value = $state(""),
     qr = $state("");
   $effect(() => {
@@ -39,7 +36,10 @@
   let labels = $derived<Record<string, string>>({
     starting: t("Подключение…", "Connecting…"),
     error: t("Не удалось подключиться", "Unable to connect"),
-    api: t("Подключение Telegram", "Connect Telegram"),
+    unconfigured: t(
+      "Сборка без доступа к Telegram",
+      "Telegram is not configured",
+    ),
     phone: t("Вход по телефону", "Sign in by phone"),
     qr: t("Вход по QR-коду", "Scan the QR code"),
     code: t("Код подтверждения", "Confirmation code"),
@@ -60,7 +60,7 @@
     if (stage === "closed" || stage === "unsupported") return update("restart");
     if (stage === "create") return update("create");
     if (stage === "restore") return update("restore", { key: value });
-    return update("login", { mode: stage, value, apiId, hash });
+    return update("login", { mode: stage, value });
   }
 </script>
 
@@ -77,8 +77,8 @@
       <h2>{t("Ваше личное облако", "Your personal cloud")}</h2>
       <p>
         {t(
-          "Файлы шифруются на устройстве и хранятся в вашем приватном канале Telegram.",
-          "Files are encrypted on your device and stored in your private Telegram channel.",
+          "LinkiDrive шифрует файлы на устройстве и сохраняет их в вашем приватном канале через Telegram API.",
+          "LinkiDrive encrypts files on your device and stores them in your private channel via the Telegram API.",
         )}
       </p>
     </section>
@@ -90,43 +90,17 @@
     >
       {#key stage}
         <div class="enter">
-          {#if stage === "api"}
+          {#if stage === "unconfigured"}
             <div class="symbol"><KeyRound /></div>
           {/if}
           <h1>{labels[stage]}</h1>
-          {#if stage === "api"}
+          {#if stage === "unconfigured"}
             <p>
               {t(
-                "Введите данные приложения LinkiApps из раздела API development tools на my.telegram.org.",
-                "Enter your LinkiApps credentials from API development tools at my.telegram.org.",
+                "Запросите у разработчика сборку LinkiDrive с настроенным доступом к Telegram API. Вводить собственные ключи не нужно.",
+                "Ask the developer for a LinkiDrive build configured for the Telegram API. You do not need personal API credentials.",
               )}
             </p>
-            <label class="field"
-              >API ID<input
-                required
-                type="number"
-                min="1"
-                max="2147483647"
-                bind:value={apiId}
-                placeholder={t("Числовой идентификатор", "Numeric ID")}
-              /></label
-            >
-            <label class="field"
-              >API Hash<input
-                required
-                type="password"
-                pattern="[a-fA-F0-9]{32}"
-                autocomplete="off"
-                bind:value={hash}
-                placeholder={t("32 символа", "32 characters")}
-              /></label
-            >
-            <small
-              ><LockKeyhole size={16} />{t(
-                "Хранятся в системном хранилище паролей",
-                "Saved in your system credential store",
-              )}</small
-            >
           {:else if stage === "create"}
             <p>
               {t(
@@ -173,7 +147,7 @@
               /></label
             >
           {/if}
-          {#if !["starting", "qr"].includes(stage)}
+          {#if !["starting", "qr", "unconfigured"].includes(stage)}
             <button disabled={busy} class="primary wide" type="submit"
               >{stage === "backup"
                 ? t("Ключ сохранён", "I saved my key")
@@ -192,12 +166,6 @@
               type="button"
               onclick={() => update("login", { mode: "qr" })}
               ><QrCode />{t("Войти по QR-коду", "Use QR code")}</button
-            >{/if}
-          {#if stage === "error"}<button
-              class="wide"
-              type="button"
-              onclick={() => update("state", { manual: true })}
-              >{t("Настроить API", "Configure API")}</button
             >{/if}
           {#if ["restore", "create"].includes(stage)}<button
               class="wide"

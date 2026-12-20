@@ -1,15 +1,6 @@
 use super::*;
 impl Drive {
-    async fn parameters(&self, api: V) -> Result<()> {
-        let api_id = api["apiId"]
-            .as_i64()
-            .filter(|n| *n > 0 && *n <= i32::MAX as i64)
-            .ok_or_else(|| anyhow!("API"))?;
-        let hash = field(&api, "hash")?.trim();
-        ensure!(
-            hash.len() == 32 && hash.chars().all(|c| c.is_ascii_hexdigit()),
-            "API"
-        );
+    async fn parameters(&self, api_id: i32, hash: &str) -> Result<()> {
         let key = if let Some(s) = secret("database")? {
             s
         } else {
@@ -22,10 +13,6 @@ impl Drive {
  "database_encryption_key":key,"use_file_database":true,"use_chat_info_database":true,
  "use_message_database":false,"use_secret_chats":false,"system_language_code":"en",
  "device_model":"LinkiDrive Desktop","system_version":std::env::consts::OS,"application_version":env!("CARGO_PKG_VERSION")})).await?;
-        save_secret(
-            "telegram-api",
-            &json!({"apiId":api_id,"hash":hash}).to_string(),
-        )?;
         Ok(())
     }
     pub(super) async fn authorize(&self, op: &str, a: V) -> Result<V> {
@@ -42,10 +29,6 @@ impl Drive {
         if op == "login" {
             let s = a["value"].as_str().unwrap_or_default();
             let req = match field(&a, "mode")? {
-                "api" => {
-                    self.parameters(a).await?;
-                    return Ok(V::Null);
-                }
                 "phone" => json!({"@type":"setAuthenticationPhoneNumber","phone_number":s}),
                 "qr" => json!({"@type":"requestQrCodeAuthentication","other_user_ids":[]}),
                 "code" => json!({"@type":"checkAuthenticationCode","code":s}),
@@ -61,13 +44,11 @@ impl Drive {
         }
         let stage = match kind(&auth) {
             "authorizationStateWaitTdlibParameters" => {
-                if a["manual"] != true {
-                    if let Some(api) = secret("telegram-api")? {
-                        self.parameters(serde_json::from_str(&api)?).await?;
-                        return Ok(json!({"stage":"starting"}));
-                    }
-                }
-                "api"
+                let Some((api_id, hash)) = crate::config::credentials() else {
+                    return Ok(json!({"stage":"unconfigured"}));
+                };
+                self.parameters(api_id, hash).await?;
+                "starting"
             }
             "authorizationStateWaitPhoneNumber" => "phone",
             "authorizationStateWaitCode" => "code",

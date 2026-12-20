@@ -9,6 +9,9 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
+fn smoke() -> bool {
+    std::env::args().any(|a| a == "--check-startup")
+}
 #[derive(Default)]
 struct Dropped(Mutex<Vec<std::path::PathBuf>>);
 #[tauri::command]
@@ -19,6 +22,30 @@ async fn request(
     mut args: Value,
 ) -> Result<Value, String> {
     match op.as_str() {
+        "mounted" => {
+            if !smoke() {
+                show(&app)
+            }
+            return Ok(Value::Null);
+        }
+        "failed" => {
+            if smoke() {
+                app.exit(3)
+            } else {
+                show(&app)
+            }
+            return Ok(Value::Null);
+        }
+        "rendered" => {
+            if smoke() {
+                app.exit(match args["stage"].as_str() {
+                    Some("phone" | "ready" | "create" | "restore") => 0,
+                    Some("unconfigured") => 10,
+                    _ => 4,
+                })
+            }
+            return Ok(Value::Null);
+        }
         "restart" => app.restart(),
         "upload" => {
             if args["drop"] == true {
@@ -101,6 +128,14 @@ fn main() {
                 )
             })?;
             app.manage(drive);
+            if smoke() {
+                let app = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                    app.exit(2);
+                });
+                return Ok(());
+            }
             let open = MenuItem::with_id(app, "open", "LinkiDrive", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Выход / Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
