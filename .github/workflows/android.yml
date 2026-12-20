@@ -29,9 +29,13 @@ jobs:
       - name: Prepare Android native libraries
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" >/dev/null
-          curl -fsSL --retry 3 https://github.com/up9cloud/android-libtdjson/releases/download/v1.8.65/jniLibs.tar.gz -o td.tgz
-          echo "eb777d3e7baedeb02871c691b2090daa1bc51baf9215a81bc55bf54edb76df2b  td.tgz" | sha256sum -c
-          tar -xf td.tgz -C android/src/main jniLibs/{arm64-v8a,x86_64}/libtdjson.so
+      - uses: actions/cache@v4
+        id: native
+        with:
+          path: android/src/main/jniLibs/*/libtdjson.so
+          key: tdjson-${{ hashFiles('android/native.sh') }}
+      - if: steps.native.outputs.cache-hit != 'true'
+        run: bash android/native.sh
       - name: Check Compose client
         run: gradle -p android compileReleaseKotlin
       - name: Compile JNI
@@ -54,8 +58,18 @@ jobs:
       - name: Assemble internal APK
         run: |
           gradle -p android assembleRelease
-          cp android/build/outputs/apk/release/*.apk LinkiDrive-0.1.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify LinkiDrive-0.1.0.apk
+      - name: Sign release and verify pinned certificate
+        env:
+          SIGNING_STORE: ${{ secrets.ANDROID_SIGNING_P12 }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          umask 077
+          store=$(mktemp)
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$store"
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$store" --ks-type PKCS12 --ks-pass env:SIGNING_PASSWORD --out LinkiDrive-0.1.0.apk android/build/outputs/apk/release/*unsigned.apk
+          "$signer" verify --print-certs LinkiDrive-0.1.0.apk | grep -Fi 'certificate SHA-256 digest: ba18b15c21dcfbfe8c309de03e1b033f81f2bcd3010776d84e3e843d8332ace9'
       - uses: actions/upload-artifact@v4
         with:
           name: LinkiDrive-Android
@@ -75,4 +89,5 @@ jobs:
           arch: x86_64
           script: |
             adb install LinkiDrive-0.1.0.apk
+            adb install -r LinkiDrive-0.1.0.apk
             for attempt in 1 2; do adb shell am force-stop app.linki.drive; adb shell am start -W app.linki.drive/.MainActivity; ready=0; for i in $(seq 1 20); do if adb shell uiautomator dump /sdcard/screen.xml >/dev/null && adb shell cat /sdcard/screen.xml | grep -q 'Telegram'; then ready=1; break; fi; sleep 2; done; test "$ready" = 1 || exit 1; done

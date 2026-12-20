@@ -61,7 +61,7 @@ impl Drive {
                     .td
                     .call(json!({"@type":"getOption","name":"version"}))
                     .await?;
-                ensure!(v["value"] == "1.8.65", "TD_VERSION");
+                ensure!(v["value"] == "1.8.72", "TD_VERSION");
                 return Ok(V::Null);
             }
             "close" => {

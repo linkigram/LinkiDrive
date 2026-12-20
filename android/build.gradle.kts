@@ -14,15 +14,12 @@ android {
         applicationId = "app.linki.drive"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt()?.plus(1) ?: 2
         versionName = "0.1.0"
     }
     buildFeatures { compose = true }
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("debug")
-        }
-    }
+
     packaging.jniLibs.useLegacyPackaging = true
 }
 kotlin { jvmToolchain(17) }
