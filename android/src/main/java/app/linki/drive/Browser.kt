@@ -5,6 +5,8 @@ import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -148,6 +150,16 @@ fun Browser(app: DriveApp) {
             }
         }
     }
+    app.preview?.let { bitmap ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { app.preview = null }) {
+            Surface(shape = MaterialTheme.shapes.large) {
+                Column {
+                    Image(bitmap.asImageBitmap(), "Предпросмотр", Modifier.fillMaxWidth().weight(1f, fill = false))
+                    TextButton({ app.preview = null }, Modifier.padding(8.dp)) { Text("Закрыть") }
+                }
+            }
+        }
+    }
     if (app.backup.isNotEmpty()) AlertDialog(onDismissRequest = { app.backup = "" },
         title = { Text("Ключ восстановления") }, text = { Column { RecoveryKey(app.backup) } },
         confirmButton = { TextButton({ app.backup = "" }) { Text("Закрыть") } })
@@ -163,6 +175,10 @@ fun Browser(app: DriveApp) {
                 }
             }
         } else {
+            if (!item.folder && item.getLong("size") in 1L..12582912L &&
+                item.name.substringAfterLast('.').lowercase() in listOf("png", "jpg", "jpeg", "webp")) {
+                Option("Предпросмотр") { app.runOp("preview", "id" to item.id); dialog = "" }
+            }
             if (!item.folder) Option("Скачать в Загрузки") {
                 app.runOp("download", "ids" to item.ids); dialog = ""
             }

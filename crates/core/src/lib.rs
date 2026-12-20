@@ -91,6 +91,12 @@ impl Drive {
         };
         let name = || field(&a, "name").map(|s| s.trim().to_owned());
         match op {
+            #[cfg(target_os = "android")]
+            "android_exports" => {
+                let downloads = v.dir.join("downloads");
+                std::fs::create_dir_all(&downloads)?;
+                return Ok(json!(downloads));
+            }
             "list" => return Ok(v.list()),
             "queue" => return Ok(v.queue()),
             "sync" => v.sync().await?,

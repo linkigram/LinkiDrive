@@ -64,7 +64,7 @@ class DriveApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val auth = Mutex()
     private val exports = Mutex()
-    private val downloads get() = File(noBackupFilesDir, "downloads").apply { mkdirs() }
+    private suspend fun downloads() = File(call("android_exports") as String)
     var state by mutableStateOf(obj("stage" to "starting"))
     val stage get() = state.getString("stage")
     var files by mutableStateOf(emptyList<JSONObject>())
@@ -72,6 +72,7 @@ class DriveApp : Application() {
     var error by mutableStateOf("")
     var busy by mutableStateOf(0)
     var backup by mutableStateOf("")
+    var preview by mutableStateOf<android.graphics.Bitmap?>(null)
     private var initialized = false
     private var revision = 0
 
@@ -106,7 +107,11 @@ class DriveApp : Application() {
         catch (e: CancellationException) { throw e }
         catch (e: Throwable) {
             error = when (val code = e.message.orEmpty()) {
-                "KEY", "INTEGRITY" -> "Проверьте ключ восстановления и целостность данных."
+                "PHONE_NUMBER_INVALID" -> "Проверьте номер телефона и код страны."
+                "PHONE_CODE_INVALID", "PHONE_CODE_EXPIRED" -> "Код неверный или устарел."
+                "PASSWORD_HASH_INVALID" -> "Неверный облачный пароль."
+                "CHANNEL_UNAVAILABLE" -> "Не удалось открыть сохранённый канал. Проверьте доступ и повторите вход."
+                "RECOVERY", "KEY", "INTEGRITY" -> "Проверьте ключ восстановления и целостность данных."
                 "BUSY" -> "Сначала остановите передачи."
                 "NAME", "EXISTS", "DUPLICATE" -> "Проверьте имя. Возможно, оно уже занято."
                 "NETWORK", "TIMEOUT" -> "Проверьте подключение к сети."
@@ -125,8 +130,12 @@ class DriveApp : Application() {
                 val job = event.getJSONObject(1)
                 jobs = jobs.map { if (it.getString("id") == job.getString("id")) job else it }
             }
-            "completed" -> export()
-            "warning" -> error = "Не удалось завершить синхронизацию. Проверьте соединение и обновите список."
+            "completed" -> if (stage == "ready") export()
+            "warning" -> error = when (event.optString(1)) {
+                "INTEGRITY" -> "Часть записей не прошла проверку целостности."
+                "ORPHAN" -> "Запись удалена, но в канале остались зашифрованные части."
+                else -> "Не удалось завершить синхронизацию. Проверьте соединение и обновите список."
+            }
         }
     }
     private suspend fun reload() {
@@ -148,15 +157,23 @@ class DriveApp : Application() {
             files = emptyList()
             jobs = emptyList()
             backup = ""
+            preview = null
         }
     }
     fun runOp(op: String, vararg args: Pair<String, Any>) = task {
         val data = obj(*args)
         when (op) {
             "create", "restore", "state" -> auth.withLock { update(op, data) }
+            "preview" -> {
+                val bitmap = withContext(Dispatchers.Default) {
+                    val bytes = Base64.decode(call(op, data).toString().substringAfter(","), Base64.DEFAULT)
+                    checkNotNull(android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                }
+                if (stage == "ready") preview = bitmap
+            }
             "backup" -> backup = call(op).toString()
             "sync" -> { call(op); reload() }
-            "download" -> call(op, data.put("dir", downloads.path))
+            "download" -> call(op, data.put("dir", downloads().path))
             else -> call(op, data)
         }
     }
@@ -187,8 +204,8 @@ class DriveApp : Application() {
         exports.withLock {
             withContext(Dispatchers.IO) {
                 val media = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-                for (file in downloads.listFiles().orEmpty()) {
-                    if (!file.isFile || file.name.startsWith(".tmp")) continue
+                for (file in downloads().listFiles().orEmpty()) {
+                    if (!file.isFile) continue
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
                         put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/LinkiDrive")

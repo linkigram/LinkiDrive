@@ -19,7 +19,7 @@ pub fn save_secret(name: &str, data: &str) -> Result<()> {
 }
 #[cfg(target_os = "android")]
 pub use device::*;
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", test))]
 mod device {
     use super::*;
     use rusqlite::OptionalExtension;
@@ -55,6 +55,33 @@ mod device {
     }
     pub fn save_secret(name: &str, data: &str) -> Result<()> {
         keys()?.save("keys", name, &data)
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn device_keys_are_isolated_and_authenticated() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let key = Key::generate();
+        init_android(root.path(), Key::parse(&key.export())?)?;
+        assert!(secret("a")?.is_none());
+        let data = Key::generate().export();
+        save_secret("a", &data)?;
+        save_secret("b", "second")?;
+        assert_eq!(secret("a")?.as_deref(), Some(data.as_str()));
+        assert_eq!(secret("b")?.as_deref(), Some("second"));
+        let path = root.path().join("keys.db");
+        let reopened = Store::open(&path, key)?;
+        assert_eq!(reopened.list::<String>("keys")?.len(), 2);
+        assert!(Store::open(&path, Key::generate())?
+            .list::<String>("keys")
+            .is_err());
+        reopened
+            .conn
+            .lock()
+            .unwrap()
+            .execute("UPDATE records SET k='c' WHERE k='a'", [])?;
+        assert!(secret("c").is_err());
+        Ok(())
     }
 }
 pub struct Store {

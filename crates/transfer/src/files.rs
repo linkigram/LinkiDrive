@@ -110,10 +110,14 @@ impl Vault {
             let k = self.key.clone();
             let i = j.item.clone();
             let target = j.path.clone();
+            // Android exports every published file via MediaStore. Keep partial
+            // plaintext outside that directory until integrity checks finish.
+            #[cfg(target_os = "android")]
+            let staging = self.dir.clone();
+            #[cfg(not(target_os = "android"))]
+            let staging = target.parent().ok_or_else(|| anyhow!("PATH"))?.to_owned();
             let result = spawn_blocking(move || -> Result<()> {
-                let mut out = tempfile::NamedTempFile::new_in(
-                    target.parent().ok_or_else(|| anyhow!("PATH"))?,
-                )?;
+                let mut out = tempfile::NamedTempFile::new_in(staging)?;
                 for (n, p) in parts.iter().enumerate() {
                     k.stream(File::open(p)?, &mut out, bounds(&i, n as u64), true)?
                 }
