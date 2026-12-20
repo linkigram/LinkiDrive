@@ -101,7 +101,13 @@ jobs:
           path: previous
           run-id: ${{ inputs.previous_run }}
           github-token: ${{ github.token }}
-      - run: sudo chmod 666 /dev/kvm
+      - name: Reserve emulator space on the disposable test runner
+        run: |
+          sudo chmod 666 /dev/kvm
+          # The test job only installs prebuilt APKs. API 33 reserves at least 7.2 GiB.
+          test "$ANDROID_HOME" = /usr/local/lib/android/sdk
+          sudo rm -rf /usr/local/lib/android/sdk/ndk
+          df -h /home/runner
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
