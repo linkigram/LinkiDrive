@@ -1,6 +1,7 @@
 mod auth;
 mod channel;
 mod config;
+mod proxy;
 use anyhow::{anyhow, bail, ensure, Result};
 use linkidrive_crypto::Key;
 use linkidrive_storage::{save_secret, secret};
@@ -19,6 +20,7 @@ pub struct Drive {
     dir: PathBuf,
     emit: Emit,
     vault: Mutex<Option<Arc<Vault>>>,
+    bridge: tokio::sync::Mutex<Option<proxy::Bridge>>,
     guard: tokio::sync::Mutex<()>,
 }
 fn field<'a>(v: &'a V, k: &str) -> Result<&'a str> {
@@ -39,6 +41,7 @@ impl Drive {
             dir,
             emit,
             vault: Mutex::new(None),
+            bridge: Default::default(),
             guard: Default::default(),
         })
     }
@@ -51,6 +54,7 @@ impl Drive {
     }
     pub async fn run(&self, op: &str, a: V) -> Result<V> {
         match op {
+            "proxy" => return self.proxy_mode(a).await,
             "state" | "login" | "logout" | "create" | "restore" => {
                 let _lock = self.guard.lock().await;
                 return self.authorize(op, a).await;

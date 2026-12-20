@@ -90,4 +90,4 @@ jobs:
           script: |
             adb install LinkiDrive-0.1.0.apk
             adb install -r LinkiDrive-0.1.0.apk
-            for attempt in 1 2; do adb shell am force-stop app.linki.drive; adb shell am start -W app.linki.drive/.MainActivity; ready=0; for i in $(seq 1 20); do if adb shell uiautomator dump /sdcard/screen.xml >/dev/null && adb shell cat /sdcard/screen.xml | grep -q 'Telegram'; then ready=1; break; fi; sleep 2; done; test "$ready" = 1 || exit 1; done
+            for attempt in 1 2; do adb shell am force-stop app.linki.drive; adb shell am start -W app.linki.drive/.MainActivity; ready=0; for i in $(seq 1 20); do if adb shell uiautomator dump /sdcard/screen.xml >/dev/null && adb shell cat /sdcard/screen.xml | grep -q 'TG WS Proxy' && adb shell cat /sdcard/screen.xml | grep -q 'checked="true"'; then ready=1; break; fi; sleep 2; done; test "$ready" = 1 || exit 1; done

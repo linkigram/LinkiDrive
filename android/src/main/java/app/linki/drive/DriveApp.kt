@@ -71,6 +71,7 @@ class DriveApp : Application() {
     var jobs by mutableStateOf(emptyList<JSONObject>())
     var error by mutableStateOf("")
     var busy by mutableStateOf(0)
+    var proxy by mutableStateOf(false)
     var backup by mutableStateOf("")
     var preview by mutableStateOf<android.graphics.Bitmap?>(null)
     private var initialized = false
@@ -133,6 +134,7 @@ class DriveApp : Application() {
             "completed" -> if (stage == "ready") export()
             "warning" -> error = when (event.optString(1)) {
                 "INTEGRITY" -> "Часть записей не прошла проверку целостности."
+                "PROXY_START" -> "TG WS Proxy недоступен. Включено прямое подключение."
                 "ORPHAN" -> "Запись удалена, но в канале остались зашифрованные части."
                 else -> "Не удалось завершить синхронизацию. Проверьте соединение и обновите список."
             }
@@ -146,6 +148,9 @@ class DriveApp : Application() {
     private suspend fun update(op: String = "state", args: JSONObject = JSONObject()) {
         val fresh = call(op, args) as JSONObject
         val entering = stage != "ready" && fresh.getString("stage") == "ready"
+        if (fresh.getString("stage") !in listOf("starting", "closed", "unconfigured")) {
+            proxy = call("proxy") as Boolean
+        }
         state = fresh
         if (entering) {
             reload()
@@ -164,6 +169,7 @@ class DriveApp : Application() {
         val data = obj(*args)
         when (op) {
             "create", "restore", "state" -> auth.withLock { update(op, data) }
+            "proxy" -> proxy = call(op, data) as Boolean
             "preview" -> {
                 val bitmap = withContext(Dispatchers.Default) {
                     val bytes = Base64.decode(call(op, data).toString().substringAfter(","), Base64.DEFAULT)

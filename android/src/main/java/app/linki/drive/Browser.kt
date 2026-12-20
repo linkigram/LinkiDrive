@@ -109,6 +109,7 @@ fun Browser(app: DriveApp) {
                             Text(profile.getString("name"), style = MaterialTheme.typography.headlineSmall)
                             Text(if (profile.optBoolean("premium")) "Telegram Premium" else "Telegram")
                             Text("В облаке · " + Formatter.formatFileSize(app, app.files.sumOf { it.getLong("size") }))
+                            Connection(app)
                             OutlinedButton({ app.runOp("backup") }) { Text("Ключ восстановления") }
                             TextButton({ dialog = "logout" }) { Text("Выйти из аккаунта") }
                         }

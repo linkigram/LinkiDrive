@@ -42,6 +42,13 @@ async fn request(
         "rendered" => {
             if smoke() {
                 eprintln!("LinkiDrive: rendered");
+                if std::env::var_os("CI").is_some()
+                    && args["stage"] == "phone"
+                    && state.run("proxy", Value::Null).await.ok() != Some(json!(true))
+                {
+                    app.exit(14);
+                    return Ok(Value::Null);
+                }
                 let _ = tokio::time::timeout(
                     std::time::Duration::from_secs(5),
                     state.run("close", Value::Null),

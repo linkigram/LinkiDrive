@@ -49,6 +49,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+fun Connection(app: DriveApp) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("TG WS Proxy")
+        Switch(checked = app.proxy, onCheckedChange = { app.runOp("proxy", "enabled" to it) },
+            enabled = app.busy == 0)
+    }
+}
+
+@Composable
 fun RecoveryKey(key: String) {
     Text("Сохраните ключ в менеджере паролей. Он понадобится для доступа с другого устройства. Не передавайте его другим людям.")
     SelectionContainer { Text(key, style = MaterialTheme.typography.titleMedium) }
@@ -128,6 +138,7 @@ private fun Login(app: DriveApp, close: () -> Unit) {
                         enabled = enabled) { Text("Отправить код повторно") }
                 }
             }
+            if (step in listOf("phone", "qr", "code", "password", "email", "emailCode")) Connection(app)
             if (step in listOf("restore", "create")) TextButton({ app.runOp("logout") }, enabled = enabled) {
                 Text("Выйти из аккаунта")
             }

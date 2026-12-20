@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Connection from "./Connection.svelte";
   import Power from "@lucide/svelte/icons/power";
   import { call } from "./model";
   import Languages from "@lucide/svelte/icons/languages";
@@ -198,6 +199,9 @@
               onclick={() => update("login", { mode: "qr" })}
               ><QrCode />{t("Войти по QR-коду", "Use QR code")}</button
             >{/if}
+          {#if ["phone", "code", "qr", "password", "error"].includes(stage)}
+            <Connection {t} />
+          {/if}
           {#if auth.resend && ["code", "emailCode"].includes(stage)}
             <button
               type="button"

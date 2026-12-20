@@ -116,6 +116,7 @@ export function explain(t: T, msg: string) {
       ")."
     );
   const errors: Record<string, string> = {
+    PROXY_START: t("TG WS Proxy недоступен. Включено прямое подключение.", "TG WS Proxy unavailable. Using a direct connection."),
     SESSION_BUSY: t(
       "База сессии занята. Завершите другую копию LinkiDrive и повторите попытку.",
       "The session is in use. Quit the other LinkiDrive client and retry.",

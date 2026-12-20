@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Connection from "./Connection.svelte";
   import { onMount, tick } from "svelte";
   import { listen } from "@tauri-apps/api/event";
   import House from "@lucide/svelte/icons/house";
@@ -453,6 +454,7 @@
               }}
             /></label
           >
+          <Connection {t} />
           <button onclick={() => action("backup")}
             ><KeyRound />{labels.backup}</button
           >

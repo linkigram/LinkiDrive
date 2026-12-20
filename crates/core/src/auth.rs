@@ -13,6 +13,14 @@ impl Drive {
  "database_encryption_key":key,"use_file_database":true,"use_chat_info_database":true,
  "use_message_database":false,"use_secret_chats":false,"system_language_code":"en",
  "device_model":(if cfg!(target_os="android"){"LinkiDrive Android"}else{"LinkiDrive Desktop"}),"system_version":std::env::consts::OS,"application_version":env!("CARGO_PKG_VERSION")})).await?;
+        let ws = !matches!(
+            std::fs::read_to_string(self.dir.join("connection")).as_deref(),
+            Ok("direct")
+        );
+        if self.configure_proxy(ws).await.is_err() {
+            self.configure_proxy(false).await?;
+            (self.emit)("warning", json!("PROXY_START"));
+        }
         Ok(())
     }
     pub(super) async fn authorize(&self, op: &str, a: V) -> Result<V> {
