@@ -33,6 +33,18 @@
   $effect(() => {
     if (stage) value = "";
   });
+  let seconds = $state(0);
+  $effect(() => {
+    const wait = auth.wait ?? 0;
+    seconds = wait;
+    if (wait <= 0 || !auth.resend) return;
+    let left = wait;
+    const handle = setInterval(() => {
+      seconds = --left;
+      if (!left) clearInterval(handle);
+    }, 1000);
+    return () => clearInterval(handle);
+  });
   let labels = $derived<Record<string, string>>({
     starting: t("Подключение…", "Connecting…"),
     error: t("Не удалось подключиться", "Unable to connect"),
@@ -167,6 +179,25 @@
               onclick={() => update("login", { mode: "qr" })}
               ><QrCode />{t("Войти по QR-коду", "Use QR code")}</button
             >{/if}
+          {#if auth.resend && ["code", "emailCode"].includes(stage)}
+            <button
+              type="button"
+              class="wide"
+              disabled={busy || seconds > 0}
+              onclick={() => update("login", { mode: "resend" })}
+              >{t("Отправить код ещё раз", "Resend code")}
+              {seconds > 0 ? " · " + seconds : ""}</button
+            >
+          {/if}
+          {#if ["qr", "code", "email", "emailCode", "password"].includes(stage)}
+            <button
+              type="button"
+              class="wide"
+              disabled={busy}
+              onclick={() => update("logout")}
+              >{t("Начать вход заново", "Start over")}</button
+            >
+          {/if}
           {#if ["restore", "create"].includes(stage)}<button
               class="wide"
               type="button"

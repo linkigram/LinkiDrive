@@ -48,6 +48,14 @@ impl Vault {
         };
         index.rebuild();
         let mut jobs = db.list::<Job>("jobs")?;
+        for j in &jobs {
+            if j.status == "cancelled" || (j.upload && index.items.contains_key(&j.item.id)) {
+                db.remove("jobs", &j.id)?;
+            }
+        }
+        jobs.retain(|j| {
+            j.status != "cancelled" && (!j.upload || !index.items.contains_key(&j.item.id))
+        });
         for j in &mut jobs {
             if matches!(j.status.as_str(), "active" | "waiting" | "committing") {
                 j.status = "queued".into()
@@ -113,7 +121,7 @@ impl Vault {
             else {
                 return Ok(None);
             };
-            STANDARD.decode(s)?
+            STANDARD.decode(s).map_err(|_| anyhow!("INTEGRITY"))?
         } else if c["caption"]["text"] == "LD1:manifest" {
             let (fid, path) = self.td.download(m, 16 * 1024 * 1024, |_| true).await?;
             let bytes = tokio::fs::read(path).await;
@@ -122,9 +130,10 @@ impl Vault {
         } else {
             return Ok(None);
         };
-        Ok(Some(serde_json::from_slice(
-            &self.key.open(&self.aad(), &bytes)?,
-        )?))
+        Ok(Some(
+            serde_json::from_slice(&self.key.open(&self.aad(), &bytes)?)
+                .map_err(|_| anyhow!("INTEGRITY"))?,
+        ))
     }
     pub async fn sync(&self) -> Result<()> {
         let _guard = self.sync_lock.lock().await;
@@ -212,7 +221,6 @@ impl Vault {
                 }
             }
         });
-        self.schedule()
     }
     pub fn list(&self) -> V {
         let index = self.index.lock().unwrap();

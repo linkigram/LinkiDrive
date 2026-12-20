@@ -37,6 +37,9 @@ impl Vault {
     }
     pub(crate) async fn process(&self, j: &mut Job) -> Result<()> {
         if j.upload {
+            if self.index.lock().unwrap().items.contains_key(&j.item.id) {
+                return Ok(());
+            }
             check_source(j)?;
             while (j.item.parts.len() as u64) < j.item.size.div_ceil(j.item.chunk) {
                 self.checkpoint(j, false)?;

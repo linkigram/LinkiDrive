@@ -18,7 +18,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libfuse2
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libdbus-1-dev libfuse2 gnome-keyring dbus-x11 xvfb xauth
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -59,6 +59,19 @@ jobs:
             echo 'Server renderer detected in desktop bundle'
             exit 1
           fi
+      - name: Launch Linux AppImage in a temporary desktop session
+        if: runner.os == 'Linux' && github.ref == 'refs/heads/main'
+        run: |
+          chmod +x target/release/bundle/appimage/*.AppImage
+          target/release/bundle/appimage/*.AppImage --appimage-extract >/dev/null
+          find squashfs-root -name libtdjson.so | grep -q .
+          timeout 75 xvfb-run -a dbus-run-session -- bash scripts/linux-smoke.sh
+      - name: Start Windows client and verify sign-in screen
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
+        run: |
+          $p = Start-Process -FilePath ./target/release/linkidrive-desktop.exe -ArgumentList '--check-startup' -PassThru -WindowStyle Hidden
+          if (!$p.WaitForExit(60000)) { throw 'Startup timed out' }
+          if ($p.ExitCode -ne 0) { throw "Startup exit $($p.ExitCode)" }
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
         with:

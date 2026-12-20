@@ -28,6 +28,8 @@ export interface Job {
 export interface Auth {
   stage: string;
   link?: string;
+  resend?: boolean;
+  wait?: number;
   profile?: { name: string; premium: boolean };
   key?: string;
 }
@@ -107,9 +109,9 @@ export function pathTo(items: Entry[], id: string) {
 }
 export function explain(t: T, msg: string) {
   const errors: Record<string, string> = {
-    API: t(
-      "Проверьте API ID и 32 символа API Hash.",
-      "Check API ID and the 32-character API Hash.",
+    API_ID_INVALID: t(
+      "Ошибка настройки Telegram API. Обратитесь к разработчику.",
+      "Telegram API configuration error. Contact the developer.",
     ),
     KEY: t("Неверный формат ключа.", "Invalid recovery key."),
     RECOVERY: t(

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Thumbnail from "./Thumbnail.svelte";
   import Folder from "@lucide/svelte/icons/folder";
   import FileText from "@lucide/svelte/icons/file-text";
   import FileImage from "@lucide/svelte/icons/file-image";
@@ -12,6 +13,7 @@
   import Clock3 from "@lucide/svelte/icons/clock-3";
   import { size, type Entry, type T } from "./model";
   let {
+    load,
     rows,
     grid,
     chosen,
@@ -24,6 +26,7 @@
     query,
     lang,
   }: {
+    load: (id: string, visible: () => boolean) => Promise<string>;
     rows: Entry[];
     grid: boolean;
     chosen: Set<string>;
@@ -116,10 +119,14 @@
               }}
               oncontextmenu={(e) => menu(e, i)}
             >
-              <Icon
-                size={grid ? 44 : 24}
-                fill={i.folder ? "currentColor" : "none"}
-              />
+              {#if grid && !i.folder && i.size > 0 && i.size <= 2 * 1024 ** 2 && /\.(jpe?g|png|webp)$/i.test(i.name)}
+                <Thumbnail id={i.id} {load} />
+              {:else}
+                <Icon
+                  size={grid ? 44 : 24}
+                  fill={i.folder ? "currentColor" : "none"}
+                />
+              {/if}
               <span>{i.name}</span>{#if i.favorite}<Star
                   class="star"
                   fill="currentColor"

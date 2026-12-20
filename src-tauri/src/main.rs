@@ -120,7 +120,7 @@ fn main() {
                                 .notification()
                                 .builder()
                                 .title("LinkiDrive")
-                                .body("✓")
+                                .body("Передача завершена / Transfer complete")
                                 .show();
                         }
                         let _ = handle.emit(name, data);

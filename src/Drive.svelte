@@ -39,6 +39,8 @@
     type T,
     type Auth,
   } from "./model";
+  import { previewCache } from "./previews";
+  const load = previewCache();
   import Files from "./Files.svelte";
   import Transfers from "./Transfers.svelte";
   let {
@@ -235,7 +237,7 @@
       /\.(jpe?g|png|webp)$/i.test(item.name) &&
       item.size <= 12 * 1024 ** 2
     )
-      preview = await call<string>("preview", { id: item.id }).catch((e) => {
+      preview = await load(item.id).catch((e) => {
         fail(e);
         return "";
       });
@@ -251,8 +253,10 @@
           id: selected[0],
           parent: modal === "move" ? destination : parent,
         });
+      if (modal === "folder" && page !== 1) go(1);
       dialog?.close();
     } catch (e) {
+      dialog?.close();
       fail(e);
     } finally {
       working = false;
@@ -466,6 +470,7 @@
         {/if}
         {#key place.page + parent + query + order + desc + grid}
           <Files
+            {load}
             {rows}
             {grid}
             {chosen}

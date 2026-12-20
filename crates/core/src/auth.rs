@@ -32,6 +32,7 @@ impl Drive {
                 "phone" => json!({"@type":"setAuthenticationPhoneNumber","phone_number":s}),
                 "qr" => json!({"@type":"requestQrCodeAuthentication","other_user_ids":[]}),
                 "code" => json!({"@type":"checkAuthenticationCode","code":s}),
+                "resend" => json!({"@type":"resendAuthenticationCode"}),
                 "email" => json!({"@type":"setAuthenticationEmailAddress","email_address":s}),
                 "emailCode" => {
                     json!({"@type":"checkAuthenticationEmailCode","code":{"@type":"emailAddressAuthenticationCode","code":s}})
@@ -61,7 +62,9 @@ impl Drive {
             "" | "authorizationStateLoggingOut" | "authorizationStateClosing" => "starting",
             _ => "unsupported",
         };
-        Ok(json!({"stage":stage,"link":auth["link"]}))
+        Ok(
+            json!({"stage":stage,"link":auth["link"],"resend":stage=="emailCode"||!auth["code_info"]["next_type"].is_null(),"wait":auth["code_info"]["timeout"]}),
+        )
     }
     async fn discover(&self) -> Result<Option<i64>> {
         let chats = self
