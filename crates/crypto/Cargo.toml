@@ -1,0 +1,9 @@
+[package]
+name="linkidrive-crypto"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+anyhow.workspace=true
+base64.workspace=true
+aes-gcm="0.10.3"
+zeroize="1"

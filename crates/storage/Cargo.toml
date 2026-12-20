@@ -1,0 +1,11 @@
+[package]
+name="linkidrive-storage"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+anyhow.workspace=true
+linkidrive-crypto={path="../crypto"}
+serde.workspace=true
+serde_json.workspace=true
+rusqlite={version="0.37",features=["bundled"]}
+keyring={version="3.6",features=["windows-native","sync-secret-service","crypto-rust"]}

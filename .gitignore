@@ -1,0 +1,15 @@
+/.tools/
+/target/
+/dist/
+/node_modules/
+/src-tauri/gen/
+/src-tauri/native/
+/artifacts/
+.env*
+*.session
+*.db*
+*.log
+*.key
+*.local
+*.sqlite*
+*.pem

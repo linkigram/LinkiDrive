@@ -1,0 +1,16 @@
+[package]
+name="linkidrive-desktop"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+anyhow.workspace=true
+serde_json.workspace=true
+linkidrive-core={path="../crates/core"}
+tokio.workspace=true
+tauri={version="2",features=["tray-icon"]}
+tauri-plugin-dialog="2"
+tauri-plugin-notification="2"
+[build-dependencies]
+tauri-build="2"
+[features]
+custom-protocol=["tauri/custom-protocol"]

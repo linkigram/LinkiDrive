@@ -1,0 +1,9 @@
+[package]
+name="linkidrive-telegram"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+anyhow.workspace=true
+serde_json.workspace=true
+tokio.workspace=true
+libloading="0.8"
