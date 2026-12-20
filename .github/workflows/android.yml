@@ -26,7 +26,7 @@ jobs:
           key: android
       - name: Prepare Android native libraries
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" >/dev/null
           curl -fsSL --retry 3 https://github.com/up9cloud/android-libtdjson/releases/download/v1.8.65/jniLibs.tar.gz -o td.tgz
           echo "eb777d3e7baedeb02871c691b2090daa1bc51baf9215a81bc55bf54edb76df2b  td.tgz" | sha256sum -c
           tar -xf td.tgz -C android/src/main jniLibs/{arm64-v8a,x86_64}/libtdjson.so

@@ -87,6 +87,7 @@ class DriveApp : Application() {
                     call("init", obj("lib" to applicationInfo.nativeLibraryDir + "/libtdjson.so",
                         "dir" to noBackupFilesDir.path, "key" to deviceKey(noBackupFilesDir)))
                 }
+                call("native_handshake")
                 initialized = true
             }
             update()

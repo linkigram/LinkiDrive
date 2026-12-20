@@ -55,6 +55,15 @@ impl Drive {
                 let _lock = self.guard.lock().await;
                 return self.authorize(op, a).await;
             }
+            #[cfg(target_os = "android")]
+            "native_handshake" => {
+                let v = self
+                    .td
+                    .call(json!({"@type":"getOption","name":"version"}))
+                    .await?;
+                ensure!(v["value"] == "1.8.65", "TD_VERSION");
+                return Ok(V::Null);
+            }
             "close" => {
                 if let Ok(v) = self.current() {
                     v.live.store(false, Ordering::Release)
