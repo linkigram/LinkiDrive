@@ -81,6 +81,9 @@ impl Td {
                     match kind(&v) {
                         "updateAuthorizationState" => {
                             reader.auth.send_replace(v["authorization_state"].clone());
+                            if kind(&v["authorization_state"]) == "authorizationStateClosed" {
+                                break;
+                            }
                         }
                         "updateNewMessage" => {
                             if let Some(chat) = v["message"]["chat_id"].as_i64() {
@@ -209,6 +212,9 @@ impl Td {
 }
 fn td_error(v: &V) -> anyhow::Error {
     let msg = v["message"].as_str().unwrap_or("");
+    if v["code"] == 404 {
+        return anyhow!("TD_404");
+    }
     if v["code"] == 429 || msg.contains("FLOOD_WAIT") {
         let secs = msg
             .split(|c: char| !c.is_ascii_digit())

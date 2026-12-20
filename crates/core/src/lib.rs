@@ -1,4 +1,5 @@
 mod auth;
+mod channel;
 mod config;
 use anyhow::{anyhow, bail, ensure, Result};
 use linkidrive_crypto::Key;
@@ -58,7 +59,10 @@ impl Drive {
                 if let Ok(v) = self.current() {
                     v.live.store(false, Ordering::Release)
                 }
+                let mut rx = self.td.auth();
                 self.td.call(json!({"@type":"close"})).await?;
+                rx.wait_for(|v| kind(v) == "authorizationStateClosed")
+                    .await?;
                 return Ok(V::Null);
             }
             _ => (),

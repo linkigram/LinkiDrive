@@ -66,47 +66,6 @@ impl Drive {
             json!({"stage":stage,"link":auth["link"],"resend":stage=="emailCode"||!auth["code_info"]["next_type"].is_null(),"wait":auth["code_info"]["timeout"]}),
         )
     }
-    async fn discover(&self) -> Result<Option<i64>> {
-        let chats = self
-            .td
-            .call(json!({"@type":"searchChatsOnServer","query":"LinkiDrive","limit":100}))
-            .await?;
-        for chat in chats["chat_ids"]
-            .as_array()
-            .ok_or_else(|| anyhow!("CHATS"))?
-        {
-            let c = self
-                .td
-                .call(json!({"@type":"getChat","chat_id":chat}))
-                .await?;
-            if c["title"] != "LinkiDrive" || c["type"]["is_channel"] != true {
-                continue;
-            }
-            let group = &c["type"]["supergroup_id"];
-            let full = self
-                .td
-                .call(json!({"@type":"getSupergroupFullInfo","supergroup_id":group}))
-                .await?;
-            if full["description"] != DESCRIPTION {
-                continue;
-            }
-            let sg = self
-                .td
-                .call(json!({"@type":"getSupergroup","supergroup_id":group}))
-                .await?;
-            ensure!(
-                full["member_count"] == 1
-                    && kind(&sg["status"]) == "chatMemberStatusCreator"
-                    && sg["usernames"]["active_usernames"]
-                        .as_array()
-                        .is_none_or(Vec::is_empty)
-                    && sg["has_linked_chat"] != true,
-                "PRIVATE"
-            );
-            return Ok(Some(id(chat)?));
-        }
-        Ok(None)
-    }
     async fn connect(&self, op: &str, a: V) -> Result<V> {
         let me = self.td.call(json!({"@type":"getMe"})).await?;
         let uid = id(&me["id"])?;
@@ -115,7 +74,7 @@ impl Drive {
         if self.current().is_ok() {
             return Ok(ready);
         }
-        let found = self.discover().await?;
+        let found = self.discover(uid).await?;
         let new = found.is_none();
         let chat = match found {
             Some(n) => n,
@@ -156,6 +115,7 @@ impl Drive {
             v.sync().await?
         }
         save_secret(&account, &v.key.export())?;
+        save_secret(&format!("channel-{uid}"), &chat.to_string())?;
         *self.vault.lock().unwrap() = Some(v.clone());
         v.start();
         let td = self.td.clone();

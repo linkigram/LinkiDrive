@@ -2104,6 +2104,7 @@ dependencies = [
  "linkidrive-telegram",
  "linkidrive-transfer",
  "serde_json",
+ "tempfile",
  "tokio",
  "uuid",
 ]

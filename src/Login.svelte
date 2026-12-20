@@ -106,6 +106,12 @@
             <div class="symbol"><KeyRound /></div>
           {/if}
           <h1>{labels[stage]}</h1>
+          {#if stage === "phone"}<p>
+              {t(
+                "Укажите номер телефона, привязанный к вашему аккаунту Telegram.",
+                "Enter the phone number linked to your Telegram account.",
+              )}
+            </p>{/if}
           {#if stage === "unconfigured"}
             <p>
               {t(
@@ -153,7 +159,11 @@
                     : stage === "phone"
                       ? "tel"
                       : "text"}
-                placeholder={stage === "phone" ? "+7 000 000 00 00" : ""}
+                placeholder={stage === "phone"
+                  ? lang === "ru"
+                    ? "+7 000 000-00-00"
+                    : "+1 000 000 0000"
+                  : ""}
                 autocomplete="off"
                 bind:value
               /></label

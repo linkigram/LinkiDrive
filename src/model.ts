@@ -118,6 +118,14 @@ export function explain(t: T, msg: string) {
       "Не удалось прочитать журнал. Проверьте ключ и подключение.",
       "Cannot read the journal. Check the key and connection.",
     ),
+    CHANNEL_UNAVAILABLE: t(
+      "Сохранённый канал пока недоступен. Проверьте подключение и повторите вход.",
+      "Your saved channel is currently unavailable. Check your connection and retry.",
+    ),
+    MULTIPLE_CHANNELS: t(
+      "Найдено несколько хранилищ LinkiDrive. Требуется выбрать канал.",
+      "Multiple LinkiDrive channels were found.",
+    ),
     PRIVATE: t(
       "Канал должен быть приватным и без других участников.",
       "Keep the channel private with no other members.",

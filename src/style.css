@@ -53,6 +53,9 @@ footer {
   align-items: center;
 }
 button {
+  white-space: nowrap;
+  line-height: 20px;
+  min-width: 0;
   gap: 10px;
   justify-content: center;
   min-height: 40px;
@@ -63,7 +66,12 @@ button {
     transform var(--motion),
     border-radius var(--motion);
 }
-button:has(> svg:only-child) {
+.icon-button,
+.workspace header .group button,
+.float > button,
+.job > button,
+.snack button,
+.dots {
   padding: 0;
   width: 40px;
   flex-shrink: 0;
@@ -163,7 +171,7 @@ small svg.lucide {
   flex-direction: column;
   justify-content: space-between;
   padding: 24px 36px;
-  gap: 22px;
+  gap: 16px;
 }
 .login header,
 footer {
@@ -178,6 +186,7 @@ footer {
   display: grid;
   grid-template-columns: 46% 54%;
   width: min(920px, 100%);
+  min-height: min(440px, 72vh);
   background: var(--panel);
   padding: 12px;
   border-radius: 32px;
@@ -191,22 +200,24 @@ footer {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 32px 24px;
+  padding: 28px 24px;
 }
 .art img {
   width: 90%;
-  max-width: 320px;
+  max-width: 290px;
   margin-bottom: 26px;
 }
 .art p {
   margin: 12px auto 0;
-  max-width: 312px;
+  max-width: 310px;
+  text-wrap: balance;
   color: inherit;
   opacity: 0.85;
 }
 .login form {
   align-self: center;
-  padding: clamp(24px, 4vw, 48px);
+  min-width: 0;
+  padding: 32px clamp(28px, 4vw, 48px);
 }
 .login form p {
   font-size: 14px;
@@ -226,7 +237,7 @@ footer {
   color: var(--onSurfaceVariant);
   font-weight: 540;
   font-size: 14px;
-  margin: 17px 0;
+  margin: 20px 0 0;
 }
 .field input,
 textarea,
@@ -249,8 +260,10 @@ dialog select {
 }
 .wide {
   width: 100%;
-  height: 48px;
-  margin-top: 22px;
+  min-height: 48px;
+  padding: 12px 16px;
+  white-space: normal;
+  margin-top: 20px;
 }
 .wide + .wide {
   margin-top: 10px;
@@ -311,14 +324,14 @@ aside {
 }
 aside .brand {
   height: 80px;
-  padding-left: 13px;
+  padding-left: 9px;
 }
 .create,
 .group {
   gap: 3px;
 }
 .create {
-  margin: 10px 0 24px;
+  margin: 4px 0 20px;
 }
 .create button {
   height: 54px;
@@ -328,7 +341,8 @@ aside .brand {
   border-radius: 19px 6px 6px 19px;
 }
 .create button:last-child {
-  width: 50px;
+  width: 52px;
+  flex-shrink: 0;
   border-radius: 6px 19px 19px 6px;
 }
 nav button,
@@ -336,10 +350,11 @@ nav button,
 .settings > button {
   justify-content: flex-start;
   width: 100%;
-  height: 47px;
-  gap: 15px;
-  margin-bottom: 3px;
-  padding: 0 18px;
+  height: 48px;
+  text-align: left;
+  gap: 14px;
+  margin-bottom: 4px;
+  padding: 0 16px;
 }
 nav b {
   margin-left: auto;
@@ -348,7 +363,7 @@ nav b {
 .usage {
   margin-top: auto;
   gap: 14px;
-  padding: 20px 14px;
+  padding: 18px 16px;
   border-top: 1px solid var(--edge);
 }
 .usage svg {
@@ -599,7 +614,7 @@ option {
   border-bottom: 1px solid var(--edge);
 }
 .settings > button {
-  width: auto;
+  width: fit-content;
   margin: 10px 0;
   color: var(--primary);
 }
@@ -709,6 +724,147 @@ dialog h2 {
   to {
     transform: rotate(360deg);
   }
+}
+nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+nav button {
+  margin: 0;
+}
+nav {
+  gap: 4px;
+}
+nav button svg,
+.usage > svg {
+  width: 22px;
+  height: 22px;
+}
+nav button.active {
+  font-weight: 650;
+}
+nav button:not(.active) {
+  color: var(--onSurfaceVariant);
+}
+nav b {
+  max-width: 45px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.usage small {
+  margin-top: 3px;
+}
+.login .pill {
+  min-width: 122px;
+}
+.login form .enter {
+  width: 100%;
+}
+.login form h1 {
+  line-height: 1.24;
+  text-wrap: balance;
+}
+.login .field input {
+  display: block;
+  min-height: 50px;
+}
+.login .qr {
+  width: min(224px, 34vh);
+}
+.login footer {
+  min-height: 40px;
+}
+.settings .group {
+  margin-right: 0;
+}
+.settings .group button {
+  min-width: 78px;
+}
+.settings > label,
+.settings > div {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.settings > button {
+  padding-left: 0;
+  padding-right: 12px;
+}
+.settings > button:hover {
+  background: var(--hover);
+}
+.settings > button {
+  margin-left: 0;
+  padding: 0 12px;
+}
+.settings {
+  scrollbar-gutter: stable;
+  padding-right: 10px;
+}
+@media (max-height: 620px) {
+  nav button {
+    height: 44px;
+  }
+  .usage {
+    padding-block: 14px;
+  }
+  .create {
+    margin-bottom: 14px;
+  }
+  .settings > label,
+  .settings > div {
+    min-height: 54px;
+  }
+  .settings > button {
+    margin: 4px 0;
+  }
+}
+.context button {
+  padding: 0 12px;
+  gap: 12px;
+  margin: 0;
+}
+.entry,
+.workspace,
+.file,
+.surface,
+.search {
+  min-width: 0;
+}
+.grid .file {
+  display: grid;
+  grid-template-rows: 56px 20px 19px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+}
+.grid .file .thumb {
+  grid-row: 1;
+}
+.file small {
+  flex-shrink: 0;
+}
+.file .star {
+  width: 16px;
+  height: 16px;
+}
+.dialog,
+.buttons {
+  flex-wrap: wrap;
+}
+dialog strong {
+  overflow-wrap: anywhere;
+}
+dialog textarea,
+.login textarea {
+  min-height: 88px;
+  resize: vertical;
+  word-break: break-all;
+  user-select: text;
+}
+.buttons button {
+  max-width: 100%;
+  white-space: normal;
 }
 @media (max-height: 680px) {
   .login {

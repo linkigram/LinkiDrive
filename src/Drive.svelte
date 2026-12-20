@@ -316,6 +316,7 @@
     </div>
     <nav>
       {#each pages.map( (label, i) => ({ label, Icon: icons[i] }) ) as { label, Icon }, i}<button
+          aria-current={page === i ? "page" : undefined}
           class={{ active: page === i }}
           onclick={() => go(i)}
           ><Icon />{label}{#if i === 4 && jobs.length}<b>{jobs.length}</b
@@ -334,11 +335,13 @@
   <div class="workspace">
     <header>
       <button
+        class="icon-button"
         title={t("Назад", "Back")}
         disabled={!pos}
         onclick={() => step(-1)}><ArrowLeft /></button
       >
       <button
+        class="icon-button"
         title={t("Вперёд", "Forward")}
         disabled={pos === history.length - 1}
         onclick={() => step(1)}><ArrowRight /></button
@@ -352,10 +355,14 @@
             selected = [];
             if (page > 3) go(1);
           }}
-        />{#if query}<button onclick={() => (query = "")}><X /></button
+        />{#if query}<button
+            class="icon-button"
+            aria-label={t("Очистить", "Clear")}
+            onclick={() => (query = "")}><X /></button
           >{:else}<kbd>Ctrl F</kbd>{/if}
       </div>
       <button
+        class="icon-button"
         title={t("Синхронизация", "Sync")}
         disabled={syncing}
         onclick={sync}><RefreshCw class={syncing ? "spin" : ""} /></button
@@ -397,7 +404,10 @@
               value="name">{t("По имени", "Name")}</option
             ><option value="size">{t("По размеру", "Size")}</option></select
           >
-          <button title={t("Порядок", "Order")} onclick={() => (desc = !desc)}
+          <button
+            class="icon-button"
+            title={t("Порядок", "Order")}
+            onclick={() => (desc = !desc)}
             >{#if desc}<ArrowDown />{:else}<ArrowUp />{/if}</button
           >
         {/if}

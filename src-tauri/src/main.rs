@@ -23,6 +23,9 @@ async fn request(
 ) -> Result<Value, String> {
     match op.as_str() {
         "mounted" => {
+            if smoke() {
+                eprintln!("LinkiDrive: mounted");
+            }
             if !smoke() {
                 show(&app)
             }
@@ -38,6 +41,12 @@ async fn request(
         }
         "rendered" => {
             if smoke() {
+                eprintln!("LinkiDrive: rendered");
+                let _ = tokio::time::timeout(
+                    std::time::Duration::from_secs(5),
+                    state.run("close", Value::Null),
+                )
+                .await;
                 app.exit(match args["stage"].as_str() {
                     Some("phone" | "ready" | "create" | "restore") => 0,
                     Some("unconfigured") => 10,
@@ -130,6 +139,9 @@ fn main() {
             app.manage(drive);
             if smoke() {
                 let app = app.handle().clone();
+                #[cfg(target_os = "linux")]
+                show(&app);
+                eprintln!("LinkiDrive: native ready");
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(std::time::Duration::from_secs(30)).await;
                     app.exit(2);
